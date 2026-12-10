@@ -24,7 +24,8 @@ export function makeApp(opts: { limits?: Partial<Record<LimitClass, number>> } =
   const limiter = memoryRateLimiter({ read: 1000, write: 1000, sensitive: 1000, ...opts.limits });
   const app = createApp({
     getDb: () => ({ db, release: async () => {} }),
-    getVerifier: (e) => createSupabaseVerifier({ supabaseUrl: e.SUPABASE_URL, jwtSecret: e.SUPABASE_JWT_SECRET }),
+    getVerifier: (e) =>
+      createSupabaseVerifier({ supabaseUrl: e.SUPABASE_URL, jwtSecret: e.SUPABASE_JWT_SECRET }),
     getRateLimiter: () => limiter,
     logSink: (line) => logs.push(line),
   });
@@ -45,7 +46,9 @@ let counter = 0;
 export async function createUser(sql: postgres.Sql, label: string): Promise<TestUser> {
   counter += 1;
   const email = `${label}-${Date.now()}-${counter}@example.com`;
-  const [row] = await sql<{ id: string }[]>`insert into auth.users (email) values (${email}) returning id`;
+  const [row] = await sql<
+    { id: string }[]
+  >`insert into auth.users (email) values (${email}) returning id`;
   return { id: row!.id, email, token: await tokenFor(row!.id, email) };
 }
 
@@ -81,7 +84,7 @@ export async function call(
     env,
   );
   const text = await res.text();
-  let json: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any -- test convenience
+  let json: any; // eslint-disable-line @typescript-eslint/no-explicit-any -- test convenience
   try {
     json = text ? JSON.parse(text) : null;
   } catch {

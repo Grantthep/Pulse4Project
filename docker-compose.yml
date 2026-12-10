@@ -1,0 +1,28 @@
+# Local-only helpers. The database and auth come from the Supabase CLI (`make db-start`),
+# which runs its own containers. Nothing here is deployed anywhere.
+services:
+  # Plain Postgres + pgTAP for running the database and API test suites without the Supabase CLI.
+  test-db:
+    build: infrastructure/docker/test-db
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ['5433:5432']
+    volumes:
+      - .:/repo:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      retries: 10
+
+  # Optional local LLM for the Phase 6 AI assistant. Start with: docker compose --profile ai up -d ollama
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ['ai']
+    ports: ['11434:11434']
+    environment:
+      OLLAMA_ORIGINS: http://localhost:5173
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  ollama:

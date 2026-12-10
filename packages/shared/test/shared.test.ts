@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { canAssignRole, hasRole } from '../src/roles';
-import { acceptInvitationSchema, createInvitationSchema, slugSchema, updateMeSchema } from '../src/schemas';
+import {
+  acceptInvitationSchema,
+  createInvitationSchema,
+  slugSchema,
+  updateMeSchema,
+} from '../src/schemas';
 
 describe('roles', () => {
   it('orders roles', () => {
@@ -25,8 +30,12 @@ describe('schemas', () => {
     }
   });
   it('cannot invite as owner', () => {
-    expect(createInvitationSchema.safeParse({ email: 'a@b.co', role: 'owner' }).success).toBe(false);
-    expect(createInvitationSchema.parse({ email: ' A@B.co ', role: 'viewer' }).email).toBe('a@b.co');
+    expect(createInvitationSchema.safeParse({ email: 'a@b.co', role: 'owner' }).success).toBe(
+      false,
+    );
+    expect(createInvitationSchema.parse({ email: ' A@B.co ', role: 'viewer' }).email).toBe(
+      'a@b.co',
+    );
   });
   it('validates invitation token format', () => {
     expect(acceptInvitationSchema.safeParse({ token: 'cpi_' + 'a'.repeat(43) }).success).toBe(true);

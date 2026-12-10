@@ -3,3 +3,5 @@ dist
 coverage
 .wrangler
 *.md
+*.sql
+packages/db/supabase/config.jsonc

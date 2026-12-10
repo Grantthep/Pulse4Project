@@ -58,7 +58,8 @@ export function createApp(deps: AppDeps): App {
   // Request id, structured logging and per-request database handle.
   app.use('*', async (c, next) => {
     const incoming = c.req.header('x-request-id');
-    const requestId = incoming && /^[A-Za-z0-9-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
+    const requestId =
+      incoming && /^[A-Za-z0-9-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
     const log = createLogger(c.env.LOG_LEVEL, { request_id: requestId }, deps.logSink);
     c.set('requestId', requestId);
     c.set('log', log);
@@ -109,7 +110,8 @@ export function createApp(deps: AppDeps): App {
     if (c.req.method === 'OPTIONS' || c.req.path === '/v1/openapi.json') return next();
     const header = c.req.header('authorization') ?? '';
     const match = /^Bearer\s+([A-Za-z0-9._-]+)$/.exec(header);
-    if (!match?.[1]) throw new AppError('UNAUTHENTICATED', 'Send a Supabase access token as a Bearer token.');
+    if (!match?.[1])
+      throw new AppError('UNAUTHENTICATED', 'Send a Supabase access token as a Bearer token.');
     c.set('user', await deps.getVerifier(c.env).verify(match[1]));
     await next();
   });

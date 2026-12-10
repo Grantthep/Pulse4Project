@@ -206,3 +206,6 @@ Interfaces that keep the door open: `Db` (Hyperdrive/direct/any Postgres), `Chec
 | 008 | No table partitioning at launch | Daily partitions | Data volume is ~100 MB. |
 | 009 | Discord + Telegram only | Email, Slack, generic webhook | $0 and no user-supplied arbitrary URLs. |
 | 010 | Ollama called from the browser, opt-in | Server-side LLM | Server never sends data to an LLM; user controls their own model. |
+| 011 | All user writes go through `SECURITY DEFINER` functions in an `app` schema that PostgREST does not expose; tables are read-only to `authenticated` | Table-level INSERT/UPDATE policies | One audited write path per action; a user calling Supabase's REST API directly can only read what RLS allows. |
+| 012 | Invitations are one-time links the inviter shares, bound to the invitee's email | Supabase invite emails | Built-in email allows 2 per hour; the token sits in the URL fragment so it never reaches server logs. |
+| 013 | Hono 4.x, not the 5.0 released two days before Phase 1 | Hono 5 | Prefer a stable line; revisit once 5.x has settled. |

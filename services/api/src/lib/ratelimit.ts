@@ -24,7 +24,10 @@ export function bindingRateLimiter(env: Env): RateLimiter {
 }
 
 /** Fixed-window in-memory limiter for tests. */
-export function memoryRateLimiter(limits: Record<LimitClass, number>, windowMs = 60_000): RateLimiter {
+export function memoryRateLimiter(
+  limits: Record<LimitClass, number>,
+  windowMs = 60_000,
+): RateLimiter {
   const hits = new Map<string, { count: number; reset: number }>();
   return {
     async allow(cls, key) {

@@ -10,7 +10,8 @@ const app = createApp({
     const db = createDb(connectionStringFromEnv(env));
     return { db, release: () => db.close() };
   },
-  getVerifier: (env) => createSupabaseVerifier({ supabaseUrl: env.SUPABASE_URL, jwtSecret: env.SUPABASE_JWT_SECRET }),
+  getVerifier: (env) =>
+    createSupabaseVerifier({ supabaseUrl: env.SUPABASE_URL, jwtSecret: env.SUPABASE_JWT_SECRET }),
   getRateLimiter: (env) => bindingRateLimiter(env),
 });
 

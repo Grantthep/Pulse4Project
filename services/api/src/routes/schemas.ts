@@ -30,11 +30,20 @@ export const commonErrors = {
 };
 
 export const OrgIdParam = z.object({
-  orgId: z.string().uuid().openapi({ param: { name: 'orgId', in: 'path' } }),
+  orgId: z
+    .string()
+    .uuid()
+    .openapi({ param: { name: 'orgId', in: 'path' } }),
 });
 
 export const OrgSummarySchema = z
-  .object({ id: z.string().uuid(), name: z.string(), slug: z.string(), role: Role, plan_id: z.string() })
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    slug: z.string(),
+    role: Role,
+    plan_id: z.string(),
+  })
   .openapi('OrgSummary');
 
 export const security = [{ bearer: [] }];

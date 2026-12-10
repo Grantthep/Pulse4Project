@@ -12,7 +12,12 @@ const OrgSchema = z
     name: z.string(),
     slug: z.string(),
     role: Role,
-    plan: z.object({ id: z.string(), name: z.string(), limits: z.record(z.string(), z.unknown()), features: z.record(z.string(), z.unknown()) }),
+    plan: z.object({
+      id: z.string(),
+      name: z.string(),
+      limits: z.record(z.string(), z.unknown()),
+      features: z.record(z.string(), z.unknown()),
+    }),
     member_count: z.number().int(),
     created_at: z.string(),
   })
@@ -45,7 +50,9 @@ export function orgRoutes() {
       tags: ['Organizations'],
       summary: 'Create an organization (you become owner)',
       security,
-      request: { body: { content: { 'application/json': { schema: createOrgSchema } }, required: true } },
+      request: {
+        body: { content: { 'application/json': { schema: createOrgSchema } }, required: true },
+      },
       responses: {
         201: { description: 'Created', content: { 'application/json': { schema: OrgSchema } } },
         409: problem('Slug taken or organization limit reached'),
@@ -56,7 +63,9 @@ export function orgRoutes() {
       const user = c.get('user');
       const { name, slug } = c.req.valid('json');
       const org = await c.get('db').asUser(user, async (tx) => {
-        const [created] = await tx<{ id: string }[]>`select app.create_organization(${name}, ${slug}) as id`;
+        const [created] = await tx<
+          { id: string }[]
+        >`select app.create_organization(${name}, ${slug}) as id`;
         return loadOrg(tx, created!.id, user.sub);
       });
       return c.json(org, 201);
@@ -71,11 +80,20 @@ export function orgRoutes() {
       summary: 'Organization details, plan and entitlements',
       security,
       request: { params: OrgIdParam },
-      responses: { 200: { description: 'Organization', content: { 'application/json': { schema: OrgSchema } } }, ...commonErrors },
+      responses: {
+        200: {
+          description: 'Organization',
+          content: { 'application/json': { schema: OrgSchema } },
+        },
+        ...commonErrors,
+      },
     }),
     async (c) => {
       const user = c.get('user');
-      return c.json(await c.get('db').asUser(user, (tx) => loadOrg(tx, c.get('orgId'), user.sub)), 200);
+      return c.json(
+        await c.get('db').asUser(user, (tx) => loadOrg(tx, c.get('orgId'), user.sub)),
+        200,
+      );
     },
   );
 
@@ -86,8 +104,14 @@ export function orgRoutes() {
       tags: ['Organizations'],
       summary: 'Rename (admin)',
       security,
-      request: { params: OrgIdParam, body: { content: { 'application/json': { schema: updateOrgSchema } }, required: true } },
-      responses: { 200: { description: 'Updated', content: { 'application/json': { schema: OrgSchema } } }, ...commonErrors },
+      request: {
+        params: OrgIdParam,
+        body: { content: { 'application/json': { schema: updateOrgSchema } }, required: true },
+      },
+      responses: {
+        200: { description: 'Updated', content: { 'application/json': { schema: OrgSchema } } },
+        ...commonErrors,
+      },
     }),
     async (c) => {
       requireRole(c, 'admin');
@@ -108,13 +132,21 @@ export function orgRoutes() {
       tags: ['Organizations'],
       summary: 'Delete the organization and all its data (owner; confirm with the slug)',
       security,
-      request: { params: OrgIdParam, body: { content: { 'application/json': { schema: deleteOrgSchema } }, required: true } },
+      request: {
+        params: OrgIdParam,
+        body: { content: { 'application/json': { schema: deleteOrgSchema } }, required: true },
+      },
       responses: { 204: { description: 'Deleted' }, ...commonErrors },
     }),
     async (c) => {
       requireRole(c, 'owner');
       const { confirm } = c.req.valid('json');
-      await c.get('db').asUser(c.get('user'), (tx) => tx`select app.delete_organization(${c.get('orgId')}, ${confirm})`);
+      await c
+        .get('db')
+        .asUser(
+          c.get('user'),
+          (tx) => tx`select app.delete_organization(${c.get('orgId')}, ${confirm})`,
+        );
       return c.body(null, 204);
     },
   );

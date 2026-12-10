@@ -20,7 +20,8 @@ declare module 'vitest' {
 }
 
 export default async function setup(project: TestProject) {
-  const adminUrl = process.env.TEST_DATABASE_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres';
+  const adminUrl =
+    process.env.TEST_DATABASE_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres';
   const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
   await admin.unsafe(`drop database if exists ${TEST_DB} with (force)`);
   await admin.unsafe(`create database ${TEST_DB}`);
@@ -30,8 +31,11 @@ export default async function setup(project: TestProject) {
   const sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
   const dbDir = join(import.meta.dirname, '../../../packages/db');
   await sql.unsafe(readFileSync(join(dbDir, 'test/supabase_stub.sql'), 'utf8'));
-  const migrations = readdirSync(join(dbDir, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
-  for (const f of migrations) await sql.unsafe(readFileSync(join(dbDir, 'supabase/migrations', f), 'utf8'));
+  const migrations = readdirSync(join(dbDir, 'supabase/migrations'))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const f of migrations)
+    await sql.unsafe(readFileSync(join(dbDir, 'supabase/migrations', f), 'utf8'));
   await sql.unsafe(`alter role cloudpulse_api login password '${API_ROLE_PASSWORD}'`);
   await sql.end();
 

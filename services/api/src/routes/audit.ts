@@ -18,7 +18,10 @@ const AuditSchema = z
   .openapi('AuditLogEntry');
 
 const Query = paginationSchema.extend({
-  action: z.string().regex(/^[a-z_.]{1,64}$/).optional(),
+  action: z
+    .string()
+    .regex(/^[a-z_.]{1,64}$/)
+    .optional(),
 });
 
 export function auditRoutes() {
@@ -35,7 +38,11 @@ export function auditRoutes() {
       responses: {
         200: {
           description: 'Page of audit entries',
-          content: { 'application/json': { schema: z.object({ data: z.array(AuditSchema), next_cursor: z.string().nullable() }) } },
+          content: {
+            'application/json': {
+              schema: z.object({ data: z.array(AuditSchema), next_cursor: z.string().nullable() }),
+            },
+          },
         },
         ...commonErrors,
       },

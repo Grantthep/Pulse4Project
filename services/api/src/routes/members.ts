@@ -16,8 +16,14 @@ const MemberSchema = z
   .openapi('Member');
 
 const MemberParams = z.object({
-  orgId: z.string().uuid().openapi({ param: { name: 'orgId', in: 'path' } }),
-  userId: z.string().uuid().openapi({ param: { name: 'userId', in: 'path' } }),
+  orgId: z
+    .string()
+    .uuid()
+    .openapi({ param: { name: 'orgId', in: 'path' } }),
+  userId: z
+    .string()
+    .uuid()
+    .openapi({ param: { name: 'userId', in: 'path' } }),
 });
 
 export function memberRoutes() {
@@ -30,9 +36,19 @@ export function memberRoutes() {
       tags: ['Members'],
       summary: 'List members',
       security,
-      request: { params: z.object({ orgId: z.string().uuid().openapi({ param: { name: 'orgId', in: 'path' } }) }) },
+      request: {
+        params: z.object({
+          orgId: z
+            .string()
+            .uuid()
+            .openapi({ param: { name: 'orgId', in: 'path' } }),
+        }),
+      },
       responses: {
-        200: { description: 'Members', content: { 'application/json': { schema: z.object({ data: z.array(MemberSchema) }) } } },
+        200: {
+          description: 'Members',
+          content: { 'application/json': { schema: z.object({ data: z.array(MemberSchema) }) } },
+        },
         ...commonErrors,
       },
     }),
@@ -58,15 +74,24 @@ export function memberRoutes() {
       tags: ['Members'],
       summary: 'Change a member role (admin; owner role only by owners)',
       security,
-      request: { params: MemberParams, body: { content: { 'application/json': { schema: updateMemberSchema } }, required: true } },
+      request: {
+        params: MemberParams,
+        body: { content: { 'application/json': { schema: updateMemberSchema } }, required: true },
+      },
       responses: { 204: { description: 'Updated' }, 409: problem('Last owner'), ...commonErrors },
     }),
     async (c) => {
       requireRole(c, 'admin');
       const { userId } = c.req.valid('param');
       const { role } = c.req.valid('json');
-      if (!canAssignRole(c.get('orgRole'), role)) throw new AppError('FORBIDDEN', 'Only owners can grant the owner role.');
-      await c.get('db').asUser(c.get('user'), (tx) => tx`select app.set_member_role(${c.get('orgId')}, ${userId}, ${role})`);
+      if (!canAssignRole(c.get('orgRole'), role))
+        throw new AppError('FORBIDDEN', 'Only owners can grant the owner role.');
+      await c
+        .get('db')
+        .asUser(
+          c.get('user'),
+          (tx) => tx`select app.set_member_role(${c.get('orgId')}, ${userId}, ${role})`,
+        );
       return c.body(null, 204);
     },
   );
@@ -84,7 +109,9 @@ export function memberRoutes() {
     async (c) => {
       const { userId } = c.req.valid('param');
       if (userId !== c.get('user').sub) requireRole(c, 'admin');
-      await c.get('db').asUser(c.get('user'), (tx) => tx`select app.remove_member(${c.get('orgId')}, ${userId})`);
+      await c
+        .get('db')
+        .asUser(c.get('user'), (tx) => tx`select app.remove_member(${c.get('orgId')}, ${userId})`);
       return c.body(null, 204);
     },
   );

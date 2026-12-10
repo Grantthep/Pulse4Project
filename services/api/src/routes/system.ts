@@ -11,7 +11,12 @@ export function systemRoutes() {
       path: '/healthz',
       tags: ['System'],
       summary: 'Liveness',
-      responses: { 200: { description: 'Worker is running', content: { 'application/json': { schema: z.object({ status: z.literal('ok') }) } } } },
+      responses: {
+        200: {
+          description: 'Worker is running',
+          content: { 'application/json': { schema: z.object({ status: z.literal('ok') }) } },
+        },
+      },
     }),
     (c) => c.json({ status: 'ok' as const }, 200),
   );
@@ -24,7 +29,10 @@ export function systemRoutes() {
       tags: ['System'],
       summary: 'Readiness (database reachable); cached 30 s per isolate',
       responses: {
-        200: { description: 'Ready', content: { 'application/json': { schema: z.object({ status: z.literal('ready') }) } } },
+        200: {
+          description: 'Ready',
+          content: { 'application/json': { schema: z.object({ status: z.literal('ready') }) } },
+        },
         503: problem('Database unreachable'),
       },
     }),
@@ -35,13 +43,21 @@ export function systemRoutes() {
           await c.get('db').ping();
           lastReady = { at: now, ok: true };
         } catch (e) {
-          c.get('log').warn('readiness check failed', { error: e instanceof Error ? e.message : 'unknown' });
+          c.get('log').warn('readiness check failed', {
+            error: e instanceof Error ? e.message : 'unknown',
+          });
           lastReady = { at: now, ok: false };
         }
       }
       if (!lastReady.ok) {
         return c.json(
-          { type: 'about:blank', title: 'Not ready', status: 503, code: 'INTERNAL', request_id: c.get('requestId') },
+          {
+            type: 'about:blank',
+            title: 'Not ready',
+            status: 503,
+            code: 'INTERNAL',
+            request_id: c.get('requestId'),
+          },
           503,
           { 'Content-Type': 'application/problem+json' },
         );

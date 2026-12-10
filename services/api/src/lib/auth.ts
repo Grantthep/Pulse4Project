@@ -12,7 +12,10 @@ const jwksCache = new Map<string, JWTVerifyGetKey>();
  * Verifies Supabase access tokens. Uses the project's JWKS (asymmetric signing keys) unless a
  * shared secret is configured, which is only the case for the local Supabase CLI stack.
  */
-export function createSupabaseVerifier(opts: { supabaseUrl: string; jwtSecret?: string }): TokenVerifier {
+export function createSupabaseVerifier(opts: {
+  supabaseUrl: string;
+  jwtSecret?: string;
+}): TokenVerifier {
   const issuer = `${opts.supabaseUrl.replace(/\/$/, '')}/auth/v1`;
   let key: Uint8Array | JWTVerifyGetKey;
   if (opts.jwtSecret) {
@@ -32,7 +35,11 @@ export function createSupabaseVerifier(opts: { supabaseUrl: string; jwtSecret?: 
       try {
         const result =
           key instanceof Uint8Array
-            ? await jwtVerify(token, key, { issuer, audience: 'authenticated', algorithms: ['HS256'] })
+            ? await jwtVerify(token, key, {
+                issuer,
+                audience: 'authenticated',
+                algorithms: ['HS256'],
+              })
             : await jwtVerify(token, key, { issuer, audience: 'authenticated' });
         payload = result.payload;
       } catch {

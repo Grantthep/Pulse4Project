@@ -15,7 +15,9 @@ const MeSchema = z
   .openapi('Me');
 
 async function loadMe(tx: Tx, userId: string): Promise<Me> {
-  const [profile] = await tx<{ id: string; email: string | null; display_name: string | null; time_zone: string }[]>`
+  const [profile] = await tx<
+    { id: string; email: string | null; display_name: string | null; time_zone: string }[]
+  >`
     select id, email::text as email, display_name, time_zone from public.profiles where id = ${userId}`;
   const organizations = await tx<OrgSummary[]>`
     select o.id, o.name, o.slug::text as slug, m.role, s.plan_id
@@ -43,7 +45,10 @@ export function meRoutes() {
       tags: ['Account'],
       summary: 'Current user and memberships',
       security,
-      responses: { 200: { description: 'Profile', content: { 'application/json': { schema: MeSchema } } }, ...commonErrors },
+      responses: {
+        200: { description: 'Profile', content: { 'application/json': { schema: MeSchema } } },
+        ...commonErrors,
+      },
     }),
     async (c) => {
       const user = c.get('user');
@@ -58,8 +63,16 @@ export function meRoutes() {
       tags: ['Account'],
       summary: 'Update display name or time zone',
       security,
-      request: { body: { content: { 'application/json': { schema: updateMeSchema } }, required: true } },
-      responses: { 200: { description: 'Updated profile', content: { 'application/json': { schema: MeSchema } } }, ...commonErrors },
+      request: {
+        body: { content: { 'application/json': { schema: updateMeSchema } }, required: true },
+      },
+      responses: {
+        200: {
+          description: 'Updated profile',
+          content: { 'application/json': { schema: MeSchema } },
+        },
+        ...commonErrors,
+      },
     }),
     async (c) => {
       const user = c.get('user');

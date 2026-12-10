@@ -1,11 +1,21 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { acceptInvitationSchema, createInvitationSchema, type Invitation } from '@cloudpulse/shared';
+import {
+  acceptInvitationSchema,
+  createInvitationSchema,
+  type Invitation,
+} from '@cloudpulse/shared';
 import { newRouter } from '../app';
 import { requireRole } from '../lib/guards';
 import { commonErrors, OrgIdParam, problem, Role, security } from './schemas';
 
 const InvitationSchema = z
-  .object({ id: z.string().uuid(), email: z.string(), role: Role, expires_at: z.string(), created_at: z.string() })
+  .object({
+    id: z.string().uuid(),
+    email: z.string(),
+    role: Role,
+    expires_at: z.string(),
+    created_at: z.string(),
+  })
   .openapi('Invitation');
 
 const CreatedInvitationSchema = z
@@ -29,9 +39,18 @@ export function invitationRoutes() {
       tags: ['Invitations'],
       summary: 'Create a one-time invitation link (admin). No email is sent.',
       security,
-      request: { params: OrgIdParam, body: { content: { 'application/json': { schema: createInvitationSchema } }, required: true } },
+      request: {
+        params: OrgIdParam,
+        body: {
+          content: { 'application/json': { schema: createInvitationSchema } },
+          required: true,
+        },
+      },
       responses: {
-        201: { description: 'Created; the token is returned once', content: { 'application/json': { schema: CreatedInvitationSchema } } },
+        201: {
+          description: 'Created; the token is returned once',
+          content: { 'application/json': { schema: CreatedInvitationSchema } },
+        },
         409: problem('Already a member'),
         ...commonErrors,
       },
@@ -46,7 +65,17 @@ export function invitationRoutes() {
           from app.create_invitation(${c.get('orgId')}, ${email}, ${role})`,
       );
       const acceptUrl = `${c.env.APP_ORIGIN.replace(/\/$/, '')}/invite#${row!.token}`;
-      return c.json({ id: row!.id, email, role, expires_at: row!.expires_at, token: row!.token, accept_url: acceptUrl }, 201);
+      return c.json(
+        {
+          id: row!.id,
+          email,
+          role,
+          expires_at: row!.expires_at,
+          token: row!.token,
+          accept_url: acceptUrl,
+        },
+        201,
+      );
     },
   );
 
@@ -59,7 +88,12 @@ export function invitationRoutes() {
       security,
       request: { params: OrgIdParam },
       responses: {
-        200: { description: 'Pending invitations', content: { 'application/json': { schema: z.object({ data: z.array(InvitationSchema) }) } } },
+        200: {
+          description: 'Pending invitations',
+          content: {
+            'application/json': { schema: z.object({ data: z.array(InvitationSchema) }) },
+          },
+        },
         ...commonErrors,
       },
     }),
@@ -88,8 +122,14 @@ export function invitationRoutes() {
       security,
       request: {
         params: z.object({
-          orgId: z.string().uuid().openapi({ param: { name: 'orgId', in: 'path' } }),
-          id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }),
+          orgId: z
+            .string()
+            .uuid()
+            .openapi({ param: { name: 'orgId', in: 'path' } }),
+          id: z
+            .string()
+            .uuid()
+            .openapi({ param: { name: 'id', in: 'path' } }),
         }),
       },
       responses: { 204: { description: 'Revoked' }, ...commonErrors },
@@ -97,7 +137,9 @@ export function invitationRoutes() {
     async (c) => {
       requireRole(c, 'admin');
       const { id } = c.req.valid('param');
-      await c.get('db').asUser(c.get('user'), (tx) => tx`select app.revoke_invitation(${c.get('orgId')}, ${id})`);
+      await c
+        .get('db')
+        .asUser(c.get('user'), (tx) => tx`select app.revoke_invitation(${c.get('orgId')}, ${id})`);
       return c.body(null, 204);
     },
   );
@@ -109,19 +151,29 @@ export function invitationRoutes() {
       tags: ['Invitations'],
       summary: 'Accept an invitation addressed to your email',
       security,
-      request: { body: { content: { 'application/json': { schema: acceptInvitationSchema } }, required: true } },
+      request: {
+        body: {
+          content: { 'application/json': { schema: acceptInvitationSchema } },
+          required: true,
+        },
+      },
       responses: {
-        200: { description: 'Joined', content: { 'application/json': { schema: z.object({ org_id: z.string().uuid() }) } } },
+        200: {
+          description: 'Joined',
+          content: { 'application/json': { schema: z.object({ org_id: z.string().uuid() }) } },
+        },
         400: problem('Invalid, expired or someone else’s invitation'),
         ...commonErrors,
       },
     }),
     async (c) => {
       const { token } = c.req.valid('json');
-      const [row] = await c.get('db').asUser(
-        c.get('user'),
-        (tx) => tx<{ org_id: string }[]>`select app.accept_invitation(${token}) as org_id`,
-      );
+      const [row] = await c
+        .get('db')
+        .asUser(
+          c.get('user'),
+          (tx) => tx<{ org_id: string }[]>`select app.accept_invitation(${token}) as org_id`,
+        );
       return c.json({ org_id: row!.org_id }, 200);
     },
   );
