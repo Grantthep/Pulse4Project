@@ -1,5 +1,5 @@
 # CloudPulse developer commands. See docs/SETUP.md.
-.PHONY: install dev dev-api dev-monitor dev-web db-start db-stop db-reset test test-db test-unit check build
+.PHONY: install dev dev-api dev-monitor dev-web e2e db-start db-stop db-reset test test-db test-unit check build
 
 TEST_DB_URL ?= postgres://postgres:postgres@localhost:5433/postgres
 
@@ -52,3 +52,8 @@ check:
 build:
 	pnpm --filter @cloudpulse/web build
 	pnpm --filter @cloudpulse/api build
+
+# Playwright end-to-end: web + API (wrangler dev) + Postgres + fake auth, all local.
+e2e:
+	docker compose up -d --wait test-db
+	TEST_DATABASE_ADMIN_URL=$(TEST_DB_URL) pnpm --filter @cloudpulse/e2e e2e

@@ -209,6 +209,9 @@ describe('dispatch against Postgres', () => {
       claim: () => Promise.reject(new Error('connection refused')),
       complete: () => Promise.resolve(0),
       recordRun: vi.fn(() => Promise.resolve()),
+      claimDeliveries: () => Promise.resolve([]),
+      completeDeliveries: () => Promise.resolve(0),
+      runMaintenance: () => Promise.resolve({}),
       close: () => Promise.resolve(),
     };
     const run = await dispatch(broken, {

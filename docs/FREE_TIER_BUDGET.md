@@ -79,7 +79,7 @@ The brief proposed 100 active monitors globally. The numbers below show that 100
 | Agent sampling | configurable | **60 s default, 30 s minimum** | Local only, costs nothing. |
 | Agent upload | configurable | **every 5 min default and minimum, batched** | 288 Worker requests per agent per day. |
 | Raw agent metrics retention | – | **7 days**, hourly 30 days | Fits. |
-| Notifications | – | **max 5 sends per cron run, 15 min cooldown per monitor and channel, 200 per day globally** | Subrequests and provider limits. |
+| Notifications | – | **max 4 sends per cron run (≤ 5,760/day theoretical), 15 min cooldown per monitor and channel** | Subrequests and provider limits. A global daily cap is not built; the cooldown and 10 channels per org bound it in practice. |
 | Heartbeat pings | – | **1 per monitor per 5 min counted, extras rejected with 429** | Request budget. |
 | Status page reads | – | **budget 30,000 per day, then serve stale** | Request budget. |
 
@@ -108,15 +108,19 @@ Measurement: `pg_total_relation_size` per table is recorded daily into `quota_sn
 
 ## 5. Scheduled execution
 
-### 5.1 Cron schedule (3 of 5 triggers)
+### 5.1 Cron schedule (2 of 5 triggers, as built in Phase 3)
 
 | Cron | Expression (UTC) | Work |
 |---|---|---|
-| Dispatcher | `* * * * *` | Claim due monitors, run checks, write results, update incidents, send queued notifications. |
-| Hourly maintenance | `7 * * * *` | Roll up the previous hour, reclaim stale leases, read Cloudflare usage (GraphQL Analytics API) and database size, set degraded mode. |
-| Daily maintenance | `17 3 * * *` | Retention deletes in batches, re-verify domains older than 7 days. |
+| Dispatcher | `* * * * *` | Claim ≤ 12 due monitors, run checks (5 at a time), write results, open/resolve incidents in the same transaction, then send ≤ 4 queued notifications. |
+| Hourly maintenance | `7 * * * *` | Roll up the last 3 complete hours (upsert, re-runnable), retention deletes in batches of 5,000 per table, database size check → degraded mode, daily quota snapshot. |
 | Reserved | – | Second dispatcher shard (section 5.3). |
+| Reserved | – | Daily domain re-verification (not built yet). |
 | Reserved | – | Spare. |
+
+The planned separate daily job was folded into the hourly one: batched deletes every hour keep each run small. Reading Cloudflare usage from the GraphQL Analytics API needs an API token on the account, so it is left for Grant to enable; until then request usage is read from the Cloudflare dashboard.
+
+Worst case per dispatcher invocation: 12 checks × 3 fetches (2 redirects) + 4 notifications + 1 database connection = 41 of 50 subrequests (est., to be measured).
 
 Cron changes take up to 15 minutes to propagate and invocations can be missed in that window. The scheduler is catch-up safe: a monitor that is overdue is simply claimed in the next run.
 

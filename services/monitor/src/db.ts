@@ -41,7 +41,30 @@ export interface RunRecord {
   notes?: Record<string, unknown>;
 }
 
+export interface ClaimedDelivery {
+  id: string;
+  channel_type: 'discord' | 'telegram';
+  secret_ciphertext: string | null;
+  telegram_chat_id: string | null;
+  payload: Record<string, unknown> & {
+    event: 'incident_opened' | 'incident_resolved' | 'test';
+    org_id?: string;
+  };
+  attempts: number;
+}
+
+export interface DeliveryResult {
+  id: string;
+  ok: boolean;
+  error?: string;
+  retry_after_s?: number;
+  disable_channel?: boolean;
+}
+
 export interface WorkerDb {
+  claimDeliveries(limit: number): Promise<ClaimedDelivery[]>;
+  completeDeliveries(results: DeliveryResult[]): Promise<number>;
+  runMaintenance(): Promise<Record<string, unknown>>;
   claim(limit: number, shard: number, runner: string): Promise<ClaimedCheck[]>;
   complete(results: CompletedCheck[]): Promise<number>;
   recordRun(run: RunRecord): Promise<void>;
@@ -71,6 +94,25 @@ export function createWorkerDb(connectionString: string): WorkerDb {
         { n: number }[]
       >`select worker.complete_checks(${sql.json(results as never)}) as n`;
       return row?.n ?? 0;
+    },
+    async claimDeliveries(limit) {
+      const rows = await sql<ClaimedDelivery[]>`
+        select id::text as id, channel_type, secret_ciphertext, telegram_chat_id::text as telegram_chat_id, payload, attempts
+        from worker.claim_deliveries(${limit})`;
+      return rows.map((r) => ({ ...r }));
+    },
+    async completeDeliveries(results) {
+      if (results.length === 0) return 0;
+      const [row] = await sql<
+        { n: number }[]
+      >`select worker.complete_deliveries(${sql.json(results as never)}) as n`;
+      return row?.n ?? 0;
+    },
+    async runMaintenance() {
+      const [row] = await sql<
+        { r: Record<string, unknown> }[]
+      >`select worker.run_maintenance() as r`;
+      return row?.r ?? {};
     },
     async recordRun(run) {
       await sql`select worker.record_run(${sql.json(run as never)})`;

@@ -3,6 +3,8 @@ import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './lib/auth';
 import { AppHome, CreateOrgPage, OverviewPage } from './pages/app/home';
 import { DomainsPage } from './pages/app/domains';
+import { IncidentDetailPage, IncidentsPage } from './pages/app/incidents';
+import { NotificationsPage } from './pages/app/notifications';
 import { MembersPage } from './pages/app/members';
 import { MonitorDetailPage, MonitorsPage, NewMonitorPage } from './pages/app/monitors';
 import { AccountPage, AuditPage, OrgSettingsPage } from './pages/app/settings';
@@ -33,6 +35,9 @@ export const routes = [
   { path: '/app/orgs/:orgId/monitors/new', element: authed(<NewMonitorPage />) },
   { path: '/app/orgs/:orgId/monitors/:monitorId', element: authed(<MonitorDetailPage />) },
   { path: '/app/orgs/:orgId/domains', element: authed(<DomainsPage />) },
+  { path: '/app/orgs/:orgId/incidents', element: authed(<IncidentsPage />) },
+  { path: '/app/orgs/:orgId/incidents/:incidentId', element: authed(<IncidentDetailPage />) },
+  { path: '/app/orgs/:orgId/notifications', element: authed(<NotificationsPage />) },
   { path: '/app/orgs/:orgId/members', element: authed(<MembersPage />) },
   { path: '/app/orgs/:orgId/audit', element: authed(<AuditPage />) },
   { path: '/app/orgs/:orgId/settings', element: authed(<OrgSettingsPage />) },
