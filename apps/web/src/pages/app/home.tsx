@@ -1,20 +1,27 @@
-import { createOrgSchema, type OrgSummary } from '@cloudpulse/shared';
+import {
+  createOrgSchema,
+  ERROR_CATEGORY_TEXT,
+  type MonitorState,
+  type OrgSummary,
+} from '@cloudpulse/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Activity, Bell, Server } from 'lucide-react';
+import { Activity, Bell, Plus, Server } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { AppShell, lastOrg, rememberOrg } from '../../components/AppShell';
 import { Button } from '../../components/ui/button';
 import { Card, CardHeader } from '../../components/ui/card';
 import { EmptyState } from '../../components/ui/empty';
 import { Field } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
-import { Skeleton } from '../../components/ui/skeleton';
+import { LoadingRows, Skeleton } from '../../components/ui/skeleton';
 import { useToast } from '../../components/ui/toast';
 import { api, errorMessage } from '../../lib/api';
-import { keys, useMe, useOrg, type OrgDetail } from '../../lib/queries';
+import { keys, useDashboard, useMe, useMonitors, useOrg, type OrgDetail } from '../../lib/queries';
+import { formatMs, formatUptime, timeAgo } from '../../components/status';
+import { MonitorTable } from './monitors';
 
 /** /app — sends the user to their last organization, their first one, or onboarding. */
 export function AppHome() {
@@ -141,13 +148,7 @@ export function OverviewPage() {
               {org.data.member_count === 1 ? 'member' : 'members'}
             </p>
           </div>
-          <Card>
-            <CardHeader title="Monitors" description="Uptime checks for your websites and APIs." />
-            <EmptyState icon={Activity} title="Monitoring is not available yet">
-              HTTP monitoring with domain verification is the next milestone (Phase 2). Nothing is
-              being checked for this organization today.
-            </EmptyState>
-          </Card>
+          <Dashboard orgId={org.data.id} />
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader title="Alerts" />
@@ -179,6 +180,121 @@ export function OverviewPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+const TILES: { state: MonitorState; label: string; cls: string }[] = [
+  { state: 'up', label: 'Up', cls: 'text-up' },
+  { state: 'degraded', label: 'Degraded', cls: 'text-degraded' },
+  { state: 'down', label: 'Down', cls: 'text-down' },
+  { state: 'paused', label: 'Paused', cls: 'text-muted' },
+];
+
+function Dashboard({ orgId }: { orgId: string }) {
+  const dash = useDashboard(orgId);
+  const monitors = useMonitors(orgId);
+  if (dash.isPending || monitors.isPending) {
+    return (
+      <Card className="p-5">
+        <LoadingRows rows={4} />
+      </Card>
+    );
+  }
+  if (dash.isError) return <p className="text-down">{errorMessage(dash.error)}</p>;
+  if (monitors.isError) return <p className="text-down">{errorMessage(monitors.error)}</p>;
+  const d = dash.data;
+  if (d.total === 0) {
+    return (
+      <Card>
+        <CardHeader
+          title="Monitors"
+          description="Uptime checks for your websites, APIs and cron jobs."
+        />
+        <EmptyState icon={Activity} title="Nothing is being monitored yet">
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-left">
+            <li>
+              Verify your domain on the{' '}
+              <Link className="text-accent underline" to={`/app/orgs/${orgId}/domains`}>
+                Domains
+              </Link>{' '}
+              page.
+            </li>
+            <li>
+              <Link className="text-accent underline" to={`/app/orgs/${orgId}/monitors/new`}>
+                Create a monitor
+              </Link>{' '}
+              for a URL on it, or a heartbeat for a cron job.
+            </li>
+          </ol>
+        </EmptyState>
+      </Card>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        {TILES.map((t) => (
+          <div key={t.state} className="rounded-lg border border-border bg-surface p-4">
+            <dt className="text-xs text-muted">{t.label}</dt>
+            <dd
+              className={`mt-1 text-2xl font-semibold tabular-nums ${d.counts[t.state] > 0 ? t.cls : 'text-fg'}`}
+            >
+              {d.counts[t.state]}
+            </dd>
+          </div>
+        ))}
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <dt className="text-xs text-muted">Uptime 24h</dt>
+          <dd className="mt-1 text-2xl font-semibold tabular-nums">{formatUptime(d.uptime_24h)}</dd>
+        </div>
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <dt className="text-xs text-muted">Avg response 24h</dt>
+          <dd className="mt-1 text-2xl font-semibold tabular-nums">{formatMs(d.avg_ms_24h)}</dd>
+        </div>
+      </dl>
+      <Card>
+        <CardHeader
+          title="Monitors"
+          description={`${d.limits.used} of ${d.limits.monitors} used`}
+          actions={
+            <Link
+              to={`/app/orgs/${orgId}/monitors/new`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-surface-2"
+            >
+              <Plus className="h-4 w-4" aria-hidden /> New
+            </Link>
+          }
+        />
+        <MonitorTable orgId={orgId} monitors={monitors.data.data} />
+      </Card>
+      <Card>
+        <CardHeader title="Recent failures" description="Last 7 days." />
+        {d.recent_failures.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">No failed checks in the last 7 days.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {d.recent_failures.map((f) => (
+              <li
+                key={`${f.monitor_id}-${f.scheduled_for}`}
+                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
+              >
+                <Link
+                  to={`/app/orgs/${orgId}/monitors/${f.monitor_id}`}
+                  className="font-medium hover:underline"
+                >
+                  {f.monitor_name}
+                </Link>
+                <span className="text-down">
+                  {ERROR_CATEGORY_TEXT[f.error_category] ?? 'Failed'}
+                  {f.status_code ? ` (${f.status_code})` : ''}
+                </span>
+                <span className="text-muted">{timeAgo(f.checked_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
   );
 }
 

@@ -18,7 +18,9 @@ export const env: Env = {
   LOG_LEVEL: 'info',
 };
 
-export function makeApp(opts: { limits?: Partial<Record<LimitClass, number>> } = {}) {
+export function makeApp(
+  opts: { limits?: Partial<Record<LimitClass, number>>; fetch?: typeof fetch } = {},
+) {
   const db = createDb(inject('apiDatabaseUrl'), { max: 2 });
   const logs: string[] = [];
   const limiter = memoryRateLimiter({ read: 1000, write: 1000, sensitive: 1000, ...opts.limits });
@@ -28,6 +30,7 @@ export function makeApp(opts: { limits?: Partial<Record<LimitClass, number>> } =
       createSupabaseVerifier({ supabaseUrl: e.SUPABASE_URL, jwtSecret: e.SUPABASE_JWT_SECRET }),
     getRateLimiter: () => limiter,
     logSink: (line) => logs.push(line),
+    ...(opts.fetch ? { fetch: opts.fetch } : {}),
   });
   return { app, db, logs };
 }

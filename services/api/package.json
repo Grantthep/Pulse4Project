@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cloudpulse/core": "workspace:*",
     "@cloudpulse/shared": "workspace:*",
     "@hono/zod-openapi": "^1.6.4",
     "hono": "^4.13.24",

@@ -2,7 +2,9 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './lib/auth';
 import { AppHome, CreateOrgPage, OverviewPage } from './pages/app/home';
+import { DomainsPage } from './pages/app/domains';
 import { MembersPage } from './pages/app/members';
+import { MonitorDetailPage, MonitorsPage, NewMonitorPage } from './pages/app/monitors';
 import { AccountPage, AuditPage, OrgSettingsPage } from './pages/app/settings';
 import { ForgotPasswordPage, ResetPasswordPage, SignInPage, SignUpPage } from './pages/auth';
 import { InvitePage } from './pages/invite';
@@ -27,6 +29,10 @@ export const routes = [
   { path: '/app/new', element: authed(<CreateOrgPage />) },
   { path: '/app/account', element: authed(<AccountPage />) },
   { path: '/app/orgs/:orgId', element: authed(<OverviewPage />) },
+  { path: '/app/orgs/:orgId/monitors', element: authed(<MonitorsPage />) },
+  { path: '/app/orgs/:orgId/monitors/new', element: authed(<NewMonitorPage />) },
+  { path: '/app/orgs/:orgId/monitors/:monitorId', element: authed(<MonitorDetailPage />) },
+  { path: '/app/orgs/:orgId/domains', element: authed(<DomainsPage />) },
   { path: '/app/orgs/:orgId/members', element: authed(<MembersPage />) },
   { path: '/app/orgs/:orgId/audit', element: authed(<AuditPage />) },
   { path: '/app/orgs/:orgId/settings', element: authed(<OrgSettingsPage />) },
