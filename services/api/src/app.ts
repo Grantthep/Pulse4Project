@@ -1,0 +1,197 @@
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { cors } from 'hono/cors';
+import { createMiddleware } from 'hono/factory';
+import { secureHeaders } from 'hono/secure-headers';
+import type { Env } from './env';
+import type { Claims, Db } from './lib/db';
+import type { TokenVerifier } from './lib/auth';
+import type { RateLimiter } from './lib/ratelimit';
+import { createLogger, type Logger } from './lib/logger';
+import { AppError, fromDbError, toProblem } from './lib/problem';
+import type { Role } from '@cloudpulse/shared';
+import { systemRoutes } from './routes/system';
+import { meRoutes } from './routes/me';
+import { orgRoutes } from './routes/orgs';
+import { memberRoutes } from './routes/members';
+import { invitationRoutes } from './routes/invitations';
+import { auditRoutes } from './routes/audit';
+
+export interface AppDeps {
+  /** Returns a Db for this request and a function to release it after the response. */
+  getDb(env: Env): { db: Db; release: () => Promise<void> };
+  getVerifier(env: Env): TokenVerifier;
+  getRateLimiter(env: Env): RateLimiter;
+  logSink?: (line: string) => void;
+}
+
+export interface Vars {
+  requestId: string;
+  log: Logger;
+  db: Db;
+  user: Claims;
+  orgId: string;
+  orgRole: Role;
+}
+
+export type AppEnv = { Bindings: Env; Variables: Vars };
+export type App = OpenAPIHono<AppEnv>;
+
+export function newRouter(): App {
+  return new OpenAPIHono<AppEnv>({
+    defaultHook: (result) => {
+      if (!result.success) {
+        throw new AppError(
+          'VALIDATION',
+          'The request did not pass validation.',
+          result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        );
+      }
+    },
+  });
+}
+
+const DOCS_BASE = 'https://github.com/Grantthep/Pulse4Project/blob/main/docs/API.md#';
+
+export function createApp(deps: AppDeps): App {
+  const app = newRouter();
+
+  // Request id, structured logging and per-request database handle.
+  app.use('*', async (c, next) => {
+    const incoming = c.req.header('x-request-id');
+    const requestId = incoming && /^[A-Za-z0-9-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
+    const log = createLogger(c.env.LOG_LEVEL, { request_id: requestId }, deps.logSink);
+    c.set('requestId', requestId);
+    c.set('log', log);
+    c.header('X-Request-Id', requestId);
+    const started = Date.now();
+    let release: (() => Promise<void>) | undefined;
+    try {
+      const handle = deps.getDb(c.env);
+      release = handle.release;
+      c.set('db', handle.db);
+      await next();
+    } finally {
+      log.info('request', {
+        method: c.req.method,
+        path: new URL(c.req.url).pathname,
+        status: c.res.status,
+        duration_ms: Date.now() - started,
+      });
+      if (release) {
+        const p = release();
+        try {
+          c.executionCtx.waitUntil(p);
+        } catch {
+          await p; // no execution context (tests)
+        }
+      }
+    }
+  });
+
+  app.use('*', secureHeaders({ crossOriginResourcePolicy: 'same-site' }));
+  app.use('/v1/*', async (c, next) => {
+    const allowed = c.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim());
+    return cors({
+      origin: (origin) => (allowed.includes(origin) ? origin : null),
+      allowHeaders: ['Authorization', 'Content-Type', 'X-Request-Id', 'Idempotency-Key'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      exposeHeaders: ['X-Request-Id', 'Retry-After'],
+      maxAge: 600,
+    })(c, next);
+  });
+  app.use('/v1/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    await next();
+  });
+
+  // Authentication for everything under /v1 except the public OpenAPI document.
+  app.use('/v1/*', async (c, next) => {
+    if (c.req.method === 'OPTIONS' || c.req.path === '/v1/openapi.json') return next();
+    const header = c.req.header('authorization') ?? '';
+    const match = /^Bearer\s+([A-Za-z0-9._-]+)$/.exec(header);
+    if (!match?.[1]) throw new AppError('UNAUTHENTICATED', 'Send a Supabase access token as a Bearer token.');
+    c.set('user', await deps.getVerifier(c.env).verify(match[1]));
+    await next();
+  });
+
+  // Rate limiting keyed by user (authenticated) or client IP.
+  app.use('/v1/*', async (c, next) => {
+    if (c.req.method === 'OPTIONS' || c.req.path === '/v1/openapi.json') return next();
+    const key = c.get('user')?.sub ?? c.req.header('cf-connecting-ip') ?? 'anonymous';
+    const sensitive = /\/(invitations)(\/accept)?$/.test(c.req.path) && c.req.method === 'POST';
+    const cls = sensitive ? 'sensitive' : c.req.method === 'GET' ? 'read' : 'write';
+    if (!(await deps.getRateLimiter(c.env).allow(cls, key))) {
+      c.header('Retry-After', '60');
+      throw new AppError('RATE_LIMITED', 'Slow down and try again in a minute.');
+    }
+    await next();
+  });
+
+  // Organization membership: resolves the caller's role (under RLS) for /v1/orgs/:orgId/*.
+  app.use('/v1/orgs/:orgId/*', orgContext);
+  app.use('/v1/orgs/:orgId', orgContext);
+
+  app.route('/', systemRoutes());
+  app.route('/v1', meRoutes());
+  app.route('/v1', orgRoutes());
+  app.route('/v1', memberRoutes());
+  app.route('/v1', invitationRoutes());
+  app.route('/v1', auditRoutes());
+
+  app.doc31('/v1/openapi.json', {
+    openapi: '3.1.0',
+    info: {
+      title: 'CloudPulse API',
+      version: '0.1.0',
+      description: 'REST API for CloudPulse. Errors use RFC 9457 problem details.',
+    },
+  });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', {
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'Supabase access token (JWT)',
+  });
+
+  app.notFound((c) => {
+    const err = new AppError('NOT_FOUND', 'No such route.');
+    return c.json(toProblem(err, c.get('requestId'), DOCS_BASE), 404, {
+      'Content-Type': 'application/problem+json',
+    });
+  });
+
+  app.onError((e, c) => {
+    const err = e instanceof AppError ? e : fromDbError(e);
+    const requestId = c.get('requestId') ?? 'unknown';
+    if (!err) {
+      c.get('log')?.error('unhandled error', { error: e instanceof Error ? e.message : String(e) });
+      const internal = new AppError('INTERNAL');
+      return c.json(toProblem(internal, requestId, DOCS_BASE), 500, {
+        'Content-Type': 'application/problem+json',
+      });
+    }
+    if (err.status >= 500) c.get('log')?.error('request failed', { code: err.code });
+    return c.json(toProblem(err, requestId, DOCS_BASE), err.status as 400, {
+      'Content-Type': 'application/problem+json',
+    });
+  });
+
+  return app;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const orgContext = createMiddleware<AppEnv>(async (c, next) => {
+  const orgId = c.req.param('orgId');
+  if (!orgId || !UUID.test(orgId)) throw new AppError('NOT_FOUND', 'Organization not found.');
+  const user = c.get('user');
+  const rows = await c.get('db').asUser(
+    user,
+    (tx) =>
+      tx<{ role: Role }[]>`
+        select role from public.organization_members where org_id = ${orgId} and user_id = ${user.sub}`,
+  );
+  if (!rows[0]) throw new AppError('NOT_FOUND', 'Organization not found.');
+  c.set('orgId', orgId);
+  c.set('orgRole', rows[0].role);
+  await next();
+});

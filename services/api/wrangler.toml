@@ -1,0 +1,37 @@
+# CloudPulse API Worker. Free plan only: no paid features are configured here.
+name = "cloudpulse-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "http://127.0.0.1:54321"
+ALLOWED_ORIGINS = "http://localhost:5173"
+APP_ORIGIN = "http://localhost:5173"
+LOG_LEVEL = "info"
+
+# Local development connects straight to the Supabase CLI database (see .dev.vars.example).
+# Production uses Hyperdrive; create it with `wrangler hyperdrive create` and uncomment:
+# [[hyperdrive]]
+# binding = "HYPERDRIVE"
+# id = "<hyperdrive-id>"
+
+# Workers Rate Limiting bindings (periods must be 10 or 60 seconds).
+[[ratelimits]]
+name = "RL_READ"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_WRITE"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_SENSITIVE"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[observability]
+enabled = true
