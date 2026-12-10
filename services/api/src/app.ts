@@ -15,6 +15,10 @@ import { orgRoutes } from './routes/orgs';
 import { memberRoutes } from './routes/members';
 import { invitationRoutes } from './routes/invitations';
 import { auditRoutes } from './routes/audit';
+import { domainRoutes } from './routes/domains';
+import { monitorRoutes } from './routes/monitors';
+import { dashboardRoutes } from './routes/dashboard';
+import { heartbeatRoutes } from './routes/heartbeat';
 
 export interface AppDeps {
   /** Returns a Db for this request and a function to release it after the response. */
@@ -22,6 +26,8 @@ export interface AppDeps {
   getVerifier(env: Env): TokenVerifier;
   getRateLimiter(env: Env): RateLimiter;
   logSink?: (line: string) => void;
+  /** Outbound fetch for domain verification (injectable for tests). */
+  fetch?: typeof fetch;
 }
 
 export interface Vars {
@@ -31,6 +37,7 @@ export interface Vars {
   user: Claims;
   orgId: string;
   orgRole: Role;
+  outbound: typeof fetch;
 }
 
 export type AppEnv = { Bindings: Env; Variables: Vars };
@@ -63,6 +70,7 @@ export function createApp(deps: AppDeps): App {
     const log = createLogger(c.env.LOG_LEVEL, { request_id: requestId }, deps.logSink);
     c.set('requestId', requestId);
     c.set('log', log);
+    c.set('outbound', deps.fetch ?? ((input, init) => fetch(input, init)));
     c.header('X-Request-Id', requestId);
     const started = Date.now();
     let release: (() => Promise<void>) | undefined;
@@ -120,7 +128,8 @@ export function createApp(deps: AppDeps): App {
   app.use('/v1/*', async (c, next) => {
     if (c.req.method === 'OPTIONS' || c.req.path === '/v1/openapi.json') return next();
     const key = c.get('user')?.sub ?? c.req.header('cf-connecting-ip') ?? 'anonymous';
-    const sensitive = /\/(invitations)(\/accept)?$/.test(c.req.path) && c.req.method === 'POST';
+    const sensitive =
+      /\/(invitations(\/accept)?|verify|rotate-token)$/.test(c.req.path) && c.req.method === 'POST';
     const cls = sensitive ? 'sensitive' : c.req.method === 'GET' ? 'read' : 'write';
     if (!(await deps.getRateLimiter(c.env).allow(cls, key))) {
       c.header('Retry-After', '60');
@@ -134,11 +143,15 @@ export function createApp(deps: AppDeps): App {
   app.use('/v1/orgs/:orgId', orgContext);
 
   app.route('/', systemRoutes());
+  app.route('/', heartbeatRoutes(deps));
   app.route('/v1', meRoutes());
   app.route('/v1', orgRoutes());
   app.route('/v1', memberRoutes());
   app.route('/v1', invitationRoutes());
   app.route('/v1', auditRoutes());
+  app.route('/v1', domainRoutes());
+  app.route('/v1', monitorRoutes());
+  app.route('/v1', dashboardRoutes());
 
   app.doc31('/v1/openapi.json', {
     openapi: '3.1.0',

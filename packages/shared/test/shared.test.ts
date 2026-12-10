@@ -47,3 +47,59 @@ describe('schemas', () => {
     expect(updateMeSchema.safeParse({}).success).toBe(false);
   });
 });
+
+import { createDomainSchema, createMonitorSchema, updateMonitorSchema } from '../src/monitoring';
+
+describe('monitoring schemas', () => {
+  it('applies defaults to an http monitor', () => {
+    const m = createMonitorSchema.parse({ type: 'http', name: 'Site', url: 'https://mysite.com' });
+    expect(m).toMatchObject({
+      interval_s: 300,
+      method: 'GET',
+      expected_status_min: 200,
+      expected_status_max: 399,
+      timeout_ms: 10000,
+    });
+  });
+  it('rejects intervals below five minutes and keyword monitors without a keyword', () => {
+    expect(
+      createMonitorSchema.safeParse({
+        type: 'http',
+        name: 'x',
+        url: 'https://a.com',
+        interval_s: 60,
+      }).success,
+    ).toBe(false);
+    expect(
+      createMonitorSchema.safeParse({ type: 'keyword', name: 'x', url: 'https://a.com' }).success,
+    ).toBe(false);
+  });
+  it('rejects inverted status ranges', () => {
+    expect(
+      createMonitorSchema.safeParse({
+        type: 'http',
+        name: 'x',
+        url: 'https://a.com',
+        expected_status_min: 400,
+        expected_status_max: 200,
+      }).success,
+    ).toBe(false);
+  });
+  it('accepts heartbeats without a URL', () => {
+    expect(createMonitorSchema.parse({ type: 'heartbeat', name: 'Backup job' }).type).toBe(
+      'heartbeat',
+    );
+  });
+  it('requires at least one field to update', () => {
+    expect(updateMonitorSchema.safeParse({}).success).toBe(false);
+    expect(updateMonitorSchema.safeParse({ name: 'New' }).success).toBe(true);
+  });
+  it('normalizes domains', () => {
+    expect(createDomainSchema.parse({ domain: ' MySite.com ', method: 'dns_txt' }).domain).toBe(
+      'mysite.com',
+    );
+    expect(
+      createDomainSchema.safeParse({ domain: 'https://mysite.com', method: 'dns_txt' }).success,
+    ).toBe(false);
+  });
+});

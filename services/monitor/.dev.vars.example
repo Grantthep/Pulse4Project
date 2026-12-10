@@ -1,0 +1,4 @@
+# Local development only. Copy to .dev.vars (gitignored).
+# Give the worker role a local password first:
+#   psql "$LOCAL_DB" -c "alter role cloudpulse_worker login password 'local-worker-only'"
+DATABASE_URL=postgres://cloudpulse_worker:local-worker-only@127.0.0.1:54322/postgres

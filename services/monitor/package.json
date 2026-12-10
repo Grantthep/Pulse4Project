@@ -1,0 +1,22 @@
+{
+  "name": "@cloudpulse/monitor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cloudpulse/core": "workspace:*",
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261208.1",
+    "@types/node": "^26.6.11",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
+}

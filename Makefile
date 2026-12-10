@@ -1,5 +1,5 @@
 # CloudPulse developer commands. See docs/SETUP.md.
-.PHONY: install dev dev-api dev-web db-start db-stop db-reset test test-db test-unit check build
+.PHONY: install dev dev-api dev-monitor dev-web db-start db-stop db-reset test test-db test-unit check build
 
 TEST_DB_URL ?= postgres://postgres:postgres@localhost:5433/postgres
 
@@ -18,6 +18,10 @@ db-reset:
 dev-api:
 	pnpm --filter @cloudpulse/api dev
 
+# Runs the cron Worker locally; trigger a tick with: curl 'http://localhost:8788/__scheduled?cron=*+*+*+*+*'
+dev-monitor:
+	pnpm --filter @cloudpulse/monitor exec wrangler dev --test-scheduled --port 8788
+
 dev-web:
 	pnpm --filter @cloudpulse/web dev
 
@@ -32,9 +36,11 @@ test-db:
 
 test-unit:
 	pnpm --filter @cloudpulse/shared test
+	pnpm --filter @cloudpulse/core test
 	pnpm --filter @cloudpulse/web test
 	docker compose up -d --wait test-db
 	TEST_DATABASE_ADMIN_URL=$(TEST_DB_URL) pnpm --filter @cloudpulse/api test
+	TEST_DATABASE_ADMIN_URL=$(TEST_DB_URL) pnpm --filter @cloudpulse/monitor test
 
 test: test-db test-unit
 

@@ -1,16 +1,16 @@
 # CloudPulse development progress
 
-Last updated: 2026-12-10 (Phase 1)
+Last updated: 2026-12-10 (Phase 2)
 
 ## Current phase
-**Phase 1 — Foundation: implemented, in review.** Phase 0 docs were approved on 2026-12-10.
+**Phase 2 — Core monitoring MVP: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
 
 ## Phase status
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Planning | ✅ Approved | See docs/ |
 | 1 Foundation | ✅ Built, ⏳ in review | See Phase 1 log |
-| 2 Core monitoring MVP | Not started | |
+| 2 Core monitoring MVP | ✅ Built, ⏳ in review | See Phase 2 log |
 | 3 Reliability | Not started | |
 | 4 Infrastructure monitoring | Not started | |
 | 5 SaaS features | Not started | |
@@ -38,8 +38,24 @@ Last updated: 2026-12-10 (Phase 1)
 - `wrangler dev` smoke test: `/readyz`, `POST /v1/orgs` and `GET /v1/me` worked inside the Workers runtime against Postgres.
 - Not run here: `docker compose`, `make` targets and the Supabase CLI stack (no Docker daemon in the build environment), and the GitHub Actions workflows (they run on the PR).
 
+## Phase 2 log
+- Database migration `20261210000200_monitoring.sql`: verified domains, monitors (schedule + lease on the row), check results keyed by `(monitor_id, scheduled_for)`, worker runs. Users read a column subset of `monitors` (lease and token-hash columns are hidden). Plan limit (5), global active cap (50, in `private.system_settings`), kill switch `monitoring_enabled`.
+- `worker.claim_due_checks` uses `FOR UPDATE SKIP LOCKED` and a fresh lease token; `worker.complete_checks` ignores any result whose lease token no longer matches (fencing), inserts idempotently and runs the up/down state machine with failure and recovery thresholds. Five internal errors in a row set `needs_attention` instead of reporting downtime.
+- `packages/core`: SSRF URL policy (no IP literals in any notation, no internal or reserved suffixes, no IP-echo DNS services, no userinfo, ports 80/443/8080/8443), check runner (manual redirects ≤ 2 inside the verified domain, hard timeout, 64 KiB keyword read, error categories), heartbeat evaluation, DNS TXT and HTTPS-file verification.
+- `services/monitor`: cron Worker (`* * * * *`), 14 checks per run, 5 concurrent, runs as `cloudpulse_worker`, writes a `worker_runs` row per tick.
+- API: domains, monitors (CRUD, pause/resume, results, chart series, token rotation), dashboard, public `/heartbeat/{token}`.
+- Web: Domains page with copyable DNS/file instructions, Monitors list, create/edit form, monitor detail (stats, response-time chart with 24h/7d, check history with "failures only"), live Overview dashboard. Data refreshes every minute while the tab is visible.
+
+### Phase 2 test results (run locally on 2026-12-10, Postgres 16)
+- pgTAP: 6 files, 92 assertions (38 new): domain coverage rules, plan and global caps, column privileges, tenant isolation, claim ordering, no double claim, wrong/stale lease tokens rejected, lease expiry re-claim, thresholds, pause, kill switch, heartbeat rate limit.
+- Core: 75 tests, including a 42-case SSRF corpus and 5 blocked-redirect cases.
+- Monitor Worker: 8 tests against Postgres, including two concurrent claimers never sharing a monitor and the worker role being unable to read tables.
+- API: 28 integration tests (11 new). Web: 12. Shared: 12.
+- `wrangler dev --test-scheduled`: a cron tick claimed a monitor, ran the check and stored the result and run record inside the Workers runtime.
+- Not done yet (needs a real deployment, so it is on Grant's checklist): the canary SSRF experiment on a preview Worker and 3-day CPU/subrequest measurements (`docs/BENCHMARKS.md`).
+
 ## Next
-Phase 2 — domain verification, HTTP monitors, cron dispatcher with Postgres leases, dashboard. Starts after Phase 1 is reviewed.
+Phase 3 — incidents, Discord/Telegram alerts, rollups and retention, quota guard, backups workflow, Playwright tests.
 
 ## Known limitations (by design, current plan)
 - No Playwright end-to-end tests yet; they are scheduled for Phase 3 with the full sign-up → monitor → alert flow.
@@ -54,7 +70,7 @@ Phase 2 — domain verification, HTTP monitors, cron dispatcher with Postgres le
 - No provider-managed backups on Supabase Free; we rely on our own encrypted nightly dumps.
 
 ## Unfinished features
-Everything in Phases 2–7. Org API keys (Phase 5), Google OAuth (optional).
+Everything in Phases 3–7. Custom request headers on monitors (Phase 3). Org API keys (Phase 5), Google OAuth (optional).
 
 ## Measured numbers
 None yet. All numbers in docs are estimates until Phase 2 benchmarks.
