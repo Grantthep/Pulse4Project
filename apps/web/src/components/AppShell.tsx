@@ -2,6 +2,7 @@ import type { OrgSummary } from '@cloudpulse/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  BellRing,
   Building2,
   ChevronsUpDown,
   Globe,
@@ -13,6 +14,7 @@ import {
   Plus,
   ScrollText,
   Settings,
+  Siren,
   User,
   Users,
 } from 'lucide-react';
@@ -128,7 +130,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? [
         { to: `/app/orgs/${orgId}`, label: 'Overview', icon: LayoutDashboard, end: true },
         { to: `/app/orgs/${orgId}/monitors`, label: 'Monitors', icon: Activity },
+        { to: `/app/orgs/${orgId}/incidents`, label: 'Incidents', icon: Siren },
         { to: `/app/orgs/${orgId}/domains`, label: 'Domains', icon: Globe },
+        { to: `/app/orgs/${orgId}/notifications`, label: 'Notifications', icon: BellRing },
         { to: `/app/orgs/${orgId}/members`, label: 'Members', icon: Users },
         { to: `/app/orgs/${orgId}/audit`, label: 'Audit log', icon: ScrollText },
         { to: `/app/orgs/${orgId}/settings`, label: 'Settings', icon: Settings },

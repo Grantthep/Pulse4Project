@@ -22,6 +22,8 @@ import { api, errorMessage } from '../../lib/api';
 import { keys, useDashboard, useMe, useMonitors, useOrg, type OrgDetail } from '../../lib/queries';
 import { formatMs, formatUptime, timeAgo } from '../../components/status';
 import { MonitorTable } from './monitors';
+import { IncidentList } from './incidents';
+import { useIncidents } from '../../lib/queries';
 
 /** /app — sends the user to their last organization, their first one, or onboarding. */
 export function AppHome() {
@@ -150,10 +152,7 @@ export function OverviewPage() {
           </div>
           <Dashboard orgId={org.data.id} />
           <div className="grid gap-6 md:grid-cols-2">
-            <Card>
-              <CardHeader title="Alerts" />
-              <EmptyState icon={Bell} title="Discord and Telegram alerts arrive in Phase 3" />
-            </Card>
+            <OpenIncidents orgId={org.data.id} />
             <Card>
               <CardHeader title="Servers" />
               <EmptyState icon={Server} title="The Go server agent arrives in Phase 4" />
@@ -180,6 +179,37 @@ export function OverviewPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+function OpenIncidents({ orgId }: { orgId: string }) {
+  const q = useIncidents(orgId, 'open');
+  return (
+    <Card>
+      <CardHeader
+        title="Open incidents"
+        actions={
+          <Link to={`/app/orgs/${orgId}/incidents`} className="text-sm text-accent hover:underline">
+            All incidents
+          </Link>
+        }
+      />
+      {q.isPending ? (
+        <div className="p-5">
+          <LoadingRows rows={2} />
+        </div>
+      ) : q.data && q.data.data.length > 0 ? (
+        <IncidentList orgId={orgId} incidents={q.data.data.slice(0, 5)} />
+      ) : (
+        <EmptyState icon={Bell} title="No open incidents">
+          Set up{' '}
+          <Link className="text-accent underline" to={`/app/orgs/${orgId}/notifications`}>
+            Discord or Telegram alerts
+          </Link>{' '}
+          so you hear about the next one.
+        </EmptyState>
+      )}
+    </Card>
   );
 }
 
