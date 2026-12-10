@@ -162,7 +162,7 @@ describe('evaluateHeartbeat', () => {
 });
 
 describe('domain verification', () => {
-  const token = 'cp-verify=0123456789abcdef0123456789abcdef';
+  const token = 'cp-verify=0123456789abcdef0123456789abcdef'; // gitleaks:allow (test fixture)
   it('accepts a matching TXT record', async () => {
     const f = fakeFetch((url) => {
       expect(url).toContain('name=_cloudpulse-challenge.mysite.com');
