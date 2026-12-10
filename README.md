@@ -2,11 +2,22 @@
 
 Uptime and infrastructure monitoring for developers and small teams, built to run at **$0 per month** on Cloudflare and Supabase free plans.
 
-> Status: **planning (Phase 0)**. No application code yet. The architecture and plan are waiting for approval.
+> Status: **Phase 1 (foundation)**: accounts, organizations, roles, invitations and audit log. Monitoring starts in Phase 2. See [PROGRESS.md](PROGRESS.md).
 
-## Planning documents
+## Quick start
+
+```bash
+pnpm install
+make db-start   # Supabase CLI (Docker)
+make dev        # API :8787, web :5173
+```
+
+Full steps: [docs/SETUP.md](docs/SETUP.md).
+
+## Documents
 | Doc | What it covers |
 |---|---|
+| [docs/SETUP.md](docs/SETUP.md) | Local setup and tests |
 | [docs/PRD.md](docs/PRD.md) | Product requirements, MVP scope, non-goals |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, monitoring job lifecycle, ADRs |
 | [docs/DATABASE.md](docs/DATABASE.md) | Schema, ER diagram, RLS, retention |

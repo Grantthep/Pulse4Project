@@ -1,0 +1,11 @@
+{
+  "name": "@cloudpulse/db",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "../../scripts/test-db.sh",
+    "start": "supabase start",
+    "stop": "supabase stop",
+    "reset": "supabase db reset"
+  }
+}
