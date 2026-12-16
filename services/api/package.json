@@ -13,7 +13,7 @@
     "@cloudpulse/core": "workspace:*",
     "@cloudpulse/shared": "workspace:*",
     "@hono/zod-openapi": "^1.6.4",
-    "hono": "^4.13.24",
+    "hono": "^5.0.2",
     "jose": "^6.3.1",
     "postgres": "^4.3.0",
     "zod": "^4.6.7"
