@@ -7,5 +7,9 @@
     "start": "supabase start",
     "stop": "supabase stop",
     "reset": "supabase db reset"
+  },
+  "type": "module",
+  "devDependencies": {
+    "postgres": "^4.3.0"
   }
 }

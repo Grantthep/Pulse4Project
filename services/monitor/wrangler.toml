@@ -1,0 +1,26 @@
+# CloudPulse monitor Worker: runs uptime checks from a Cron Trigger. Free plan only.
+# Free plan limits that shape this Worker: 10 ms CPU per invocation (network waits do not count),
+# 50 subrequests per invocation, 6 simultaneous outbound connections, 5 cron triggers per account.
+name = "cloudpulse-monitor"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+SHARD = "0"
+# Checks per invocation. Each check can use up to 3 subrequests (2 redirects), plus 3 for the database.
+MAX_CHECKS = "14"
+CONCURRENCY = "5"
+LOG_LEVEL = "info"
+
+# Production: a Hyperdrive config whose connection string logs in as the cloudpulse_worker role.
+# [[hyperdrive]]
+# binding = "HYPERDRIVE"
+# id = "<hyperdrive-id-for-cloudpulse_worker>"
+
+[observability]
+enabled = true

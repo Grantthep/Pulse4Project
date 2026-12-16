@@ -106,7 +106,17 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/db: {}
+  packages/core:
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/db:
+    devDependencies:
+      postgres:
+        specifier: ^4.3.0
+        version: 4.3.0
 
   packages/shared:
     dependencies:
@@ -120,6 +130,9 @@ importers:
 
   services/api:
     dependencies:
+      '@cloudpulse/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@cloudpulse/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -138,6 +151,28 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^5.20261208.1
+        version: 5.20261208.1
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      wrangler:
+        specifier: ^4.172.1
+        version: 4.172.1(@types/node@26.6.11)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
+
+  services/monitor:
+    dependencies:
+      '@cloudpulse/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      postgres:
+        specifier: ^4.3.0
+        version: 4.3.0
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261208.1

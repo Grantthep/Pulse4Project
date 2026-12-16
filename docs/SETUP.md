@@ -38,6 +38,20 @@ cp services/api/.dev.vars.example services/api/.dev.vars
 - `DATABASE_URL` uses the `cloudpulse_api` role, not `postgres`, so row-level security applies exactly as in production.
 - `SUPABASE_JWT_SECRET`: if `supabase status` prints a JWT secret, put it here. If your CLI version signs tokens with asymmetric keys, leave it empty and the API verifies tokens through the JWKS endpoint instead.
 
+### Monitor Worker (optional locally)
+
+```bash
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  -c "alter role cloudpulse_worker login password 'local-worker-only'"
+cp services/monitor/.dev.vars.example services/monitor/.dev.vars
+make dev-monitor
+# trigger one cron tick:
+curl 'http://localhost:8788/__scheduled?cron=*+*+*+*+*'
+```
+
+Locally there is no real DNS record to verify, so mark a test domain verified by hand:
+`update public.verified_domains set status = 'verified', verified_at = now() where domain = 'example-you-own.com';`
+
 ## 4. Configure the web app
 
 ```bash

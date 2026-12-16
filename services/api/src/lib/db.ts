@@ -17,6 +17,8 @@ export interface Claims {
  */
 export interface Db {
   asUser<T>(claims: Claims, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /** Runs as the anon role (only public endpoints such as heartbeat pings). */
+  asAnon<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   ping(): Promise<void>;
   close(): Promise<void>;
 }
@@ -35,6 +37,12 @@ export function createDb(connectionString: string, opts: { max?: number } = {}):
       return (await sql.begin(async (tx) => {
         await tx`select set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`;
         await tx.unsafe('set local role authenticated');
+        return fn(tx);
+      })) as Awaited<ReturnType<typeof fn>>;
+    },
+    async asAnon(fn) {
+      return (await sql.begin(async (tx) => {
+        await tx.unsafe('set local role anon');
         return fn(tx);
       })) as Awaited<ReturnType<typeof fn>>;
     },
