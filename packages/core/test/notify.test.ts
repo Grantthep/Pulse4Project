@@ -125,6 +125,25 @@ describe('Telegram', () => {
     expect(body.text).toContain('Down for 12 min');
     expect(body.text).not.toContain('<b>x</b>');
   });
+  it('escapes quotes so a link cannot break out of its href', async () => {
+    const f = vi.fn(async () => Response.json({ ok: true }));
+    await sendTelegram(
+      'T',
+      1,
+      { ...alert, link: 'https://app.test/x" onclick="y' },
+      f as unknown as typeof fetch,
+    );
+    const body = JSON.parse(
+      (f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(body.text).toContain('href="https://app.test/x&quot; onclick=&quot;y"');
+  });
+  it('accepts a key with or without base64 padding', async () => {
+    const key = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+    await expect(importSecretKey(key)).resolves.toBeDefined();
+    await expect(importSecretKey(key.replace(/=+$/, ''))).resolves.toBeDefined();
+    await expect(importSecretKey(`${key}===`)).resolves.toBeDefined();
+  });
   it('maps 429 parameters.retry_after and 403', async () => {
     expect(
       await sendTelegram('T', 1, alert, (async () =>
