@@ -27,6 +27,7 @@ import { publicStatusRoutes, statusPageRoutes } from './routes/status-pages';
 import { maintenanceRoutes } from './routes/maintenance';
 import { apiKeyRoutes } from './routes/api-keys';
 import { usageRoutes } from './routes/usage';
+import { reportRoutes } from './routes/reports';
 
 export interface AppDeps {
   /** Returns a Db for this request and a function to release it after the response. */
@@ -203,6 +204,7 @@ export function createApp(deps: AppDeps): App {
   app.route('/v1', maintenanceRoutes());
   app.route('/v1', apiKeyRoutes());
   app.route('/v1', usageRoutes());
+  app.route('/v1', reportRoutes());
   app.route('/v1', publicStatusRoutes());
 
   app.doc31('/v1/openapi.json', {

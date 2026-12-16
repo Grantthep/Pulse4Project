@@ -49,3 +49,30 @@ export function errorMessage(e: unknown): string {
   }
   return e instanceof Error ? e.message : 'Something went wrong.';
 }
+
+/** GET that returns the body as text (CSV downloads). Same auth and errors as `api`. */
+export async function apiText(path: string): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {};
+  if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${config.apiUrl}${path}`, { headers });
+  } catch {
+    throw new ApiError(0, {
+      title: 'Network error',
+      detail: 'Could not reach the CloudPulse API.',
+    });
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    let problem: Partial<Problem> = {};
+    try {
+      problem = JSON.parse(text) as Partial<Problem>;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, problem);
+  }
+  return text;
+}

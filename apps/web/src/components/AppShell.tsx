@@ -20,6 +20,7 @@ import {
   Server,
   Wrench,
   Globe2,
+  FileBarChart,
   Gauge,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -136,6 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: `/app/orgs/${orgId}/monitors`, label: 'Monitors', icon: Activity },
         { to: `/app/orgs/${orgId}/servers`, label: 'Servers', icon: Server },
         { to: `/app/orgs/${orgId}/incidents`, label: 'Incidents', icon: Siren },
+        { to: `/app/orgs/${orgId}/reports`, label: 'Reports', icon: FileBarChart },
         { to: `/app/orgs/${orgId}/maintenance`, label: 'Maintenance', icon: Wrench },
         { to: `/app/orgs/${orgId}/status-pages`, label: 'Status pages', icon: Globe2 },
         { to: `/app/orgs/${orgId}/domains`, label: 'Domains', icon: Globe },

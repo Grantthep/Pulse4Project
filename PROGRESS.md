@@ -1,9 +1,9 @@
 # CloudPulse development progress
 
-Last updated: 2026-12-17 (Phase 5)
+Last updated: 2026-12-16 (Phase 6)
 
 ## Current phase
-**Phase 5 — SaaS features: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
+**Phase 6 — Advanced features and public site: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
 
 ## Phase status
 | Phase | Status | Notes |
@@ -14,7 +14,7 @@ Last updated: 2026-12-17 (Phase 5)
 | 3 Reliability | ✅ Built, ⏳ in review | See Phase 3 log |
 | 4 Infrastructure monitoring | ✅ Built, ⏳ in review | See Phase 4 log |
 | 5 SaaS features | ✅ Built, ⏳ in review | See Phase 5 log |
-| 6 Advanced + public site | Not started | |
+| 6 Advanced + public site | ✅ Built, ⏳ in review | See Phase 6 log |
 | 7 Production launch | Not started | Needs explicit deploy approval |
 
 ## Phase 0 log
@@ -98,13 +98,40 @@ Last updated: 2026-12-17 (Phase 5)
 - API: 10 new tests (53 total) incl. stale serving with the database down, key confined to its org, read key cannot write, write key cannot do admin actions, revoked key 401.
 - Web: 5 new tests (20 total). Playwright: 2 specs (new: public page HTML contains no internal details).
 
+## Phase 6 log
+- Reports: migration `20261210000600_reports.sql` adds `monitor_rollups_daily` (org_id, RLS forced, viewer policy, 400-day retention), `worker.rollup_days`, `worker.run_report_maintenance` (called by the hourly maintenance run after hourly rollups) and `app.get_monthly_report`. API `GET /v1/orgs/{org}/reports/monthly?month=YYYY-MM[&format=csv]` with CSV formula-injection protection. Web **Reports** page with a 13-month picker and CSV download.
+- Optional local AI assistant: `packages/shared/src/assistant.ts` (`redact`, `buildIncidentPrompt`, loopback-only Ollama URL schema); web settings card in Account, "Explain this incident" panel that shows the redacted prompt first; CSP allows only `http://localhost:11434` and `http://127.0.0.1:11434`. Docs: `docs/AI_ASSISTANT.md`.
+- Marketing site (`apps/web/src/site`): landing, features, demo (labelled demo data), pricing, about, docs, FAQ, contact, terms and privacy drafts (noindex, labelled as not reviewed by a lawyer). Prerendered to static HTML at build time; per-page title, description, canonical and Open Graph tags; `sitemap.xml` and robots `Sitemap:` line when `SITE_URL` is set; `og.png` 1200×630.
+- Accessibility: status and accent colors are now theme variables that meet WCAG AA contrast in light and dark; auth links are underlined; the public status view takes a heading level. axe checks in Playwright.
+- Signed-in pages are lazy-loaded (ADR 036). `/` is now the landing page instead of a redirect.
+- Docs: API §11a, ADRs 032–036, SECURITY §9–9b, budget §4 and Phase 6 notes, SETUP (`SITE_URL`).
+
+### Phase 6 test results (run locally on 2026-12-16)
+- pgTAP: 10 files, 218 assertions (14 new: report from raw data, no double counting after hourly and daily rollups, org_id on daily rows, no-data month, future month refused, cross-org report and rollup access refused, anon refused).
+- API: 4 new tests (57 total): JSON counts, CSV headers and formula neutralising, bad and future month, other account gets 404.
+- Shared: 12 new tests (24 total): CSV escaping, month helpers, redaction of URLs, hosts, query strings, IPv4/IPv6, emails, header values, bearer tokens, JWTs, `cpk_`/`cpa_` keys and long hex; prompt allow-list and caps; loopback-only Ollama URL.
+- Web: 10 new tests (30 total): report formatting and table, assistant off by default, tampered URL refused, fetch goes only to loopback without credentials, site metadata, theme-init path list in sync, demo labelled, legal drafts labelled and noindex.
+- Playwright: 27 passed (25 new: axe WCAG 2.1 A/AA on 12 public pages in light and dark themes with zero violations, plus one h1, title and description on every marketing page).
+- Lighthouse 13.8.0, mobile preset, local `vite preview` of the production build (not a deployment), 2026-12-16:
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP | CLS |
+|---|---|---|---|---|---|---|
+| `/` | 96 | 100 | 100 | 100 | 1.0 s | 0 |
+| `/pricing/` | 95 | 100 | 100 | 100 | 2.5 s | 0 |
+| `/demo/` | 96 | 100 | 100 | 100 | 0.9 s | 0 |
+| `/docs/` | 95 | 100 | 100 | 100 | 2.4 s | 0 |
+
+  Real numbers on Cloudflare Pages will differ; re-run after deploy.
+- Web build: main bundle 804 kB (238 kB gzip); signed-in pages split into lazy chunks (about 130 kB in total).
+
 ## Next
-Phase 6 — marketing site, legal drafts, SEO, optional local Ollama assistant with redaction, monthly reports and CSV export.
+Phase 7 — security review, deploy workflow with a protected environment, local-only load tests, README, final checklist for Grant.
 
 ## Known limitations (by design, current plan)
 - Domain re-verification (daily) is not built yet; a domain stays verified until removed.
 - Telegram needs Grant to create a bot with @BotFather and register the webhook (see SETUP.md).
-- The web bundle is ~780 kB before gzip (~230 kB gzipped); code splitting is planned with the marketing site in Phase 6.
+- The main web bundle is 804 kB before gzip (238 kB gzipped) even with lazy-loaded app pages; most of it is shared libraries.
+- The local AI assistant has not been tried against a real Ollama here (no model in this environment); some browsers prompt before a public site can reach localhost.
 - Workers Rate Limiting on the Free plan is configured but not yet verified on a real deployment (local `wrangler dev` simulates it).
 - Org deletion also deletes that org's audit log (cascade).
 - Cloud checks cannot report DNS lookup or connection timings, or TLS certificate details.
@@ -115,7 +142,7 @@ Phase 6 — marketing site, legal drafts, SEO, optional local Ollama assistant w
 - No provider-managed backups on Supabase Free; we rely on our own encrypted nightly dumps.
 
 ## Unfinished features
-Everything in Phases 6–7. Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
+Everything in Phase 7. Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
 
 ## Measured numbers
 - Agent (Linux amd64, Go 1.24, idle host, 2026-12-17): RSS 7.3 MB steady; CPU time under 10 ms in the first minute (below `/proc` tick resolution); binary 9.0 MB (Linux), 9.3 MB (Windows). Windows resource use still needs a Windows machine.

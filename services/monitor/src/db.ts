@@ -117,7 +117,11 @@ export function createWorkerDb(connectionString: string): WorkerDb {
       const [agents] = await sql<
         { r: Record<string, unknown> }[]
       >`select worker.run_agent_maintenance() as r`;
-      return { ...(row?.r ?? {}), ...(agents?.r ?? {}) };
+      // Daily rollups read the hourly rollups written by run_maintenance, so this runs after it.
+      const [reports] = await sql<
+        { r: Record<string, unknown> }[]
+      >`select worker.run_report_maintenance() as r`;
+      return { ...(row?.r ?? {}), ...(agents?.r ?? {}), ...(reports?.r ?? {}) };
     },
     async checkAgentsOffline() {
       const [row] = await sql<{ n: number }[]>`select worker.check_agents_offline() as n`;

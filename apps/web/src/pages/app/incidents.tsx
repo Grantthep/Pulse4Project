@@ -1,3 +1,4 @@
+import { AssistantPanel } from '../../components/AssistantPanel';
 import { hasRole } from '@cloudpulse/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Plus, Siren } from 'lucide-react';
@@ -444,6 +445,23 @@ export function IncidentDetailPage() {
                     </div>
                   </dl>
                 </Card>
+
+                <AssistantPanel
+                  context={{
+                    title: i.title,
+                    monitor_name: i.monitor_name,
+                    severity: i.severity,
+                    status: i.status,
+                    cause: i.cause,
+                    started_at: i.started_at,
+                    resolved_at: i.resolved_at,
+                    events: q.data.events.map((e) => ({
+                      kind: e.kind,
+                      body: e.body,
+                      created_at: e.created_at,
+                    })),
+                  }}
+                />
 
                 <Card>
                   <CardHeader title="Timeline" />

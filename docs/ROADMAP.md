@@ -56,7 +56,7 @@ Acceptance: Go tests for collectors (with fakes), buffer bounds, backoff; agent 
 Scope: public status pages + components + maintenance windows, CloudPulse's own status page, team management polish, plan entitlements and usage page, API keys, billing provider interface (`none`).
 Acceptance: status page privacy test suite (no URL, header, error text, unselected monitor, private event in payload or HTML); entitlement checks server-side for every limited resource; status page budget and stale-serving tested.
 
-## Phase 6 — Advanced features and public site
+## Phase 6 — Advanced features and public site (built, PR 7)
 Scope: marketing site (landing, features, interactive preview with labelled demo data, pricing, about, docs, FAQ, contact, legal drafts), SEO/OG/sitemap/robots, prerendering; optional local Ollama assistant with redaction; reporting (monthly uptime report per monitor, CSV export).
 Acceptance: Lighthouse scores recorded (not targeted blindly); axe accessibility checks pass in Playwright; AI redaction unit tests prove no headers/tokens/URLs/query strings in prompts; platform passes all tests with AI disabled.
 

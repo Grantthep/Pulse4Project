@@ -4,6 +4,7 @@ import type {
   MaintenanceWindow,
   StatusPage,
   Usage,
+  MonthlyReport,
   AgentMetricPoint,
   CheckResult,
   DashboardSummary,
@@ -245,6 +246,7 @@ export const saasKeys = {
   maintenance: (org: string) => ['org', org, 'maintenance'] as const,
   apiKeys: (org: string) => ['org', org, 'api-keys'] as const,
   usage: (org: string) => ['org', org, 'usage'] as const,
+  report: (org: string, month: string) => ['org', org, 'report', month] as const,
 };
 export const useStatusPages = (org: string) =>
   useQuery({
@@ -267,4 +269,9 @@ export const useUsage = (org: string) =>
   useQuery({
     queryKey: saasKeys.usage(org),
     queryFn: () => api<Usage>(`/v1/orgs/${org}/usage`),
+  });
+export const useMonthlyReport = (org: string, month: string) =>
+  useQuery({
+    queryKey: saasKeys.report(org, month),
+    queryFn: () => api<MonthlyReport>(`/v1/orgs/${org}/reports/monthly?month=${month}`),
   });

@@ -177,6 +177,7 @@ Each invocation inserts a `worker_runs` row: cron, shard, started/finished, clai
 | Worker runs | 7 days | – | daily |
 | Notification deliveries | 30 days | – | daily |
 | Audit logs | 90 days | – | daily |
+| Monitor daily rollups (reports) | – | daily, 400 days | hourly job recomputes today and yesterday from hourly rollups |
 
 Partitioning: not used at launch. At ~200,000 rows per table, batched deletes by primary key range are cheap. Revisit if a table passes 5 M rows (would need paid infrastructure anyway).
 
@@ -227,4 +228,9 @@ Interfaces that keep the door open: `Db` (Hyperdrive/direct/any Postgres), `Chec
 | 029 | Maintenance suppresses automatic incidents (and so alerts) but not checks or state | Pause monitors during maintenance | History stays complete and the page can still show real state after the window. |
 | 030 | Org API keys act as their creator, capped at viewer/member by scope, enforced in the API and again in `private.require_role` via a `cp_max_role` claim | Service accounts with their own membership rows | No new principal type; RLS keeps working unchanged; a missed API check cannot escalate. |
 | 031 | Billing provider is an interface with a single `none` implementation; plans are data | A Stripe integration behind a flag | $0 rule: nothing that could charge exists in the code. |
+| 032 | Monthly reports read a new `monitor_rollups_daily` table (400 days) plus hourly and raw data for days not compacted yet | Keep 13 months of hourly rollups; compute reports from raw data | Hourly rows for a year would be ~24× larger; the daily table is ~4 MB (est.) at the beta ceiling of 100 monitors and makes a report one small query. |
+| 033 | Marketing pages are prerendered at build time with `react-dom/server` (Vite SSR build + a Node script), and served as static files by Pages | Browser-based prerendering (Playwright) in the build; a separate static site generator | No browser needed in the Pages build; same components and styles as the app; zero runtime cost. |
+| 034 | The SPA fallback still serves the landing page's HTML; `theme-init.js` marks non-site paths so the prerendered markup stays hidden until React renders | A separate SPA shell file and rewrite rules | Keeps the single `/* /index.html 200` rule that is known to work on Pages; no flash of landing content on app routes. |
+| 035 | The optional AI assistant runs in the browser against the user's local Ollama (loopback only), with an allow-listed, redacted prompt | Server-side calls to Ollama or a hosted model | No cost, no data leaves the user's machine, and Workers cannot reach a user's localhost anyway. |
+| 036 | Signed-in pages are lazy-loaded route chunks; marketing and auth pages stay in the main bundle | Full code splitting by vendor | Simple; keeps prerendered pages quick to become interactive. The main bundle is still dominated by shared libraries (Supabase client, Zod). |
 

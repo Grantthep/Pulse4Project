@@ -103,4 +103,6 @@ It uploads every 5 minutes; stop it with Ctrl+C to force an upload. `go run ./se
 
 ## Production
 
+Marketing pages are prerendered by `pnpm --filter @cloudpulse/web build`. Set `SITE_URL` (for example `https://cloudpulse.pages.dev`, no trailing slash) in the Pages build environment so the build writes `sitemap.xml`, the `Sitemap:` line in `robots.txt`, canonical links and Open Graph image URLs; without it those are skipped with a warning.
+
 Deployment is a later phase and needs the owner's approval. It will use a Supabase Free project, a Cloudflare Hyperdrive config pointing at it, `wrangler deploy` for the API, and Cloudflare Pages for the web app, all on free plans with no payment method.
