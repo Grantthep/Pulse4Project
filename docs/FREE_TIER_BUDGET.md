@@ -169,9 +169,10 @@ Auth traffic goes from the browser straight to Supabase Auth and costs no Worker
 | Dispatcher 1,440 × 6 (claim, complete, run log, deliveries, offline-agent check, connect) | 8,640 |
 | Maintenance | ~300 |
 | Agent uploads 5,760 × 2 (one `ingest_agent_metrics` call + role/claims setup) | 11,520 |
+| API-key requests: one extra `authenticate_api_key` query each, inside the dashboard budget (keys replace browser polling) | (incl.) |
 | Heartbeats 2,880 × 1 | 2,880 |
 | Dashboard 10,000 × 2 | 20,000 |
-| Status pages: snapshot row cached in isolate memory for 30 s; budget 1 query per request worst case | 30,000 |
+| Status pages: payload cached in isolate memory for 30 s (built in Phase 5, stale copy served for 10 min if the DB fails); budget 1 query per request worst case | 30,000 |
 | **Total worst case** | **≈ 73,300 (73 %)** |
 
 This is the second-tightest budget. Mitigations, in order: in-isolate status snapshot cache (best effort, isolates are short-lived); lower the status page budget; move status page reads to a single Supabase RPC over PostgREST (no Hyperdrive query). The DB access layer is an interface so the API can use Hyperdrive or a direct `postgres` connection over `connect()` to the Supavisor pooler without code changes in handlers.

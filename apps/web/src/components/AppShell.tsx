@@ -18,6 +18,9 @@ import {
   User,
   Users,
   Server,
+  Wrench,
+  Globe2,
+  Gauge,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
@@ -133,9 +136,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: `/app/orgs/${orgId}/monitors`, label: 'Monitors', icon: Activity },
         { to: `/app/orgs/${orgId}/servers`, label: 'Servers', icon: Server },
         { to: `/app/orgs/${orgId}/incidents`, label: 'Incidents', icon: Siren },
+        { to: `/app/orgs/${orgId}/maintenance`, label: 'Maintenance', icon: Wrench },
+        { to: `/app/orgs/${orgId}/status-pages`, label: 'Status pages', icon: Globe2 },
         { to: `/app/orgs/${orgId}/domains`, label: 'Domains', icon: Globe },
         { to: `/app/orgs/${orgId}/notifications`, label: 'Notifications', icon: BellRing },
         { to: `/app/orgs/${orgId}/members`, label: 'Members', icon: Users },
+        { to: `/app/orgs/${orgId}/usage`, label: 'Usage and API', icon: Gauge },
         { to: `/app/orgs/${orgId}/audit`, label: 'Audit log', icon: ScrollText },
         { to: `/app/orgs/${orgId}/settings`, label: 'Settings', icon: Settings },
       ]

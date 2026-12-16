@@ -52,7 +52,7 @@ Acceptance
 Scope: Go agent (Windows, Linux amd64/arm64), registration and revocation, ingest endpoint, agent charts, CPU/memory/disk/offline rules, GitHub Releases with checksums, install docs (systemd unit, Windows service).
 Acceptance: Go tests for collectors (with fakes), buffer bounds, backoff; agent resource use measured (CPU %, RSS) on both OSes and recorded; revoked token stops ingest within one upload; replayed batch creates no duplicates.
 
-## Phase 5 — SaaS features
+## Phase 5 — SaaS features (built, PR 6)
 Scope: public status pages + components + maintenance windows, CloudPulse's own status page, team management polish, plan entitlements and usage page, API keys, billing provider interface (`none`).
 Acceptance: status page privacy test suite (no URL, header, error text, unselected monitor, private event in payload or HTML); entitlement checks server-side for every limited resource; status page budget and stale-serving tested.
 

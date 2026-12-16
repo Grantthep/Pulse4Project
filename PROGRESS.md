@@ -1,9 +1,9 @@
 # CloudPulse development progress
 
-Last updated: 2026-12-17 (Phase 4)
+Last updated: 2026-12-17 (Phase 5)
 
 ## Current phase
-**Phase 4 — Infrastructure monitoring: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
+**Phase 5 — SaaS features: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
 
 ## Phase status
 | Phase | Status | Notes |
@@ -13,7 +13,7 @@ Last updated: 2026-12-17 (Phase 4)
 | 2 Core monitoring MVP | ✅ Built, ⏳ in review | See Phase 2 log |
 | 3 Reliability | ✅ Built, ⏳ in review | See Phase 3 log |
 | 4 Infrastructure monitoring | ✅ Built, ⏳ in review | See Phase 4 log |
-| 5 SaaS features | Not started | |
+| 5 SaaS features | ✅ Built, ⏳ in review | See Phase 5 log |
 | 6 Advanced + public site | Not started | |
 | 7 Production launch | Not started | Needs explicit deploy approval |
 
@@ -85,8 +85,21 @@ Last updated: 2026-12-17 (Phase 4)
 - API: 7 new tests (43 total). Monitor Worker: 14. Web: 15. Core: 87. Shared: 12. Lint, typecheck, gitleaks clean.
 - Live smoke: the real agent binary uploaded to the real API in workerd (`wrangler dev`) backed by Postgres; the agent row showed host info and the sample.
 
+## Phase 5 log
+- Migration `20261210000500_saas.sql`: status pages and components, maintenance windows (≤ 7 days) that suppress automatic incidents and alerts, org API keys (read/write scopes, expiry, revocation), `app.get_usage`, `app.get_public_status` (field whitelist), `private.plan_feature`, role cap for API keys in `private.require_role`. Beta: 1 status page, 3 API keys.
+- API: status page CRUD + components, public `GET /v1/public/status/{slug}` with a 30 s isolate cache and 10-minute stale serving, maintenance CRUD, API keys CRUD + `ApiKey` auth scheme, usage, `GET /v1/plans`. New error codes `LIMIT_STATUS_PAGES`, `LIMIT_API_KEYS`.
+- Web: public status page at `/status/:slug` (overall state, components with 30-day bars, public updates, maintenance), Status pages editor (publish, component picker with public names), Maintenance page, Usage and API page (meters, key creation shown once, revoke).
+- Billing: `BillingProvider` interface with only `none` (`packages/shared/src/saas.ts`).
+- CloudPulse's own status page: created like any other once deployed (on Grant's checklist).
+- Docs: API §10–11, ADRs 027–031, SECURITY §4, budget note.
+
+### Phase 5 test results (run locally on 2026-12-17)
+- pgTAP: 9 files, 204 assertions (41 new): status page roles, limit, cross-org access, unpublished and unknown slugs, payload privacy (no URL, host, internal name, cause, status code, timing, private note, email, UUID), real uptime numbers, maintenance suppresses incidents but keeps state, public maintenance listed, API key format/hash/scopes/expiry/revocation, role cap via `cp_max_role`, usage counts.
+- API: 10 new tests (53 total) incl. stale serving with the database down, key confined to its org, read key cannot write, write key cannot do admin actions, revoked key 401.
+- Web: 5 new tests (20 total). Playwright: 2 specs (new: public page HTML contains no internal details).
+
 ## Next
-Phase 5 — public status pages, maintenance windows, usage and entitlements, org API keys.
+Phase 6 — marketing site, legal drafts, SEO, optional local Ollama assistant with redaction, monthly reports and CSV export.
 
 ## Known limitations (by design, current plan)
 - Domain re-verification (daily) is not built yet; a domain stays verified until removed.
@@ -102,7 +115,7 @@ Phase 5 — public status pages, maintenance windows, usage and entitlements, or
 - No provider-managed backups on Supabase Free; we rely on our own encrypted nightly dumps.
 
 ## Unfinished features
-Everything in Phases 5–7. Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
+Everything in Phases 6–7. Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
 
 ## Measured numbers
 - Agent (Linux amd64, Go 1.24, idle host, 2026-12-17): RSS 7.3 MB steady; CPU time under 10 ms in the first minute (below `/proc` tick resolution); binary 9.0 MB (Linux), 9.3 MB (Windows). Windows resource use still needs a Windows machine.

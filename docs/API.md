@@ -195,19 +195,51 @@ Responses:
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET / POST | `/v1/orgs/{orgId}/status-pages` | viewer / admin | List / create `{ slug, title, accent_color }`. |
-| PATCH / DELETE | `/v1/orgs/{orgId}/status-pages/{id}` | admin | Update, publish/unpublish, delete. |
-| PUT | `/v1/orgs/{orgId}/status-pages/{id}/components` | admin | Replace the explicit list of monitors with display names. |
-| GET / POST | `/v1/orgs/{orgId}/maintenance` | viewer / member | Windows. |
+| GET | `/v1/orgs/{orgId}/status-pages` | viewer | Pages with their components (monitor id, public display name, internal name). |
+| POST | `/v1/orgs/{orgId}/status-pages` | admin | `{ slug, title, description?, accent_color?, show_uptime? }`. Starts unpublished. `409 LIMIT_STATUS_PAGES` (beta: 1), `409 SLUG_TAKEN`, `403` if the plan has no status pages. |
+| PATCH | `/v1/orgs/{orgId}/status-pages/{id}` | admin | Any of the fields above plus `published`. Publishing is audited. |
+| PUT | `/v1/orgs/{orgId}/status-pages/{id}/components` | admin | `{ components: [{ monitor_id, display_name }] }` in display order; replaces the list (≤ 50). Only monitors of the org. |
+| DELETE | `/v1/orgs/{orgId}/status-pages/{id}` | admin | |
+| GET | `/v1/orgs/{orgId}/maintenance` | viewer | Upcoming, active and last-30-day windows with `active` flag and `monitor_ids`. |
+| POST | `/v1/orgs/{orgId}/maintenance` | member | `{ title, description?, starts_at, ends_at, public?, monitor_ids? }`; ≤ 7 days, must end in the future, ≤ 20 upcoming. |
 | PATCH / DELETE | `/v1/orgs/{orgId}/maintenance/{id}` | member | |
-| GET | `/v1/public/status/{slug}` | none | Public payload: overall status, components (display name + state + 90-day daily uptime from rollups within retention), public incident updates, upcoming maintenance. No URLs, headers or internal IDs. |
+| GET | `/v1/public/status/{slug}` | none | Public payload (below). `Cache-Control: public, max-age=30`. 404 for unknown or unpublished pages. |
 
-## 11. Usage and plans
+While a window is active, its monitors are still checked and their state is tracked, but no automatic incident opens and no alert is sent. The public page shows them as `maintenance`.
+
+Public payload (`PublicStatus` in `packages/shared`):
+```json
+{
+  "title": "Acme status", "description": null, "accent_color": "#2563eb",
+  "status": "operational | degraded | major_outage | maintenance | unknown",
+  "components": [{ "name": "Payments", "state": "up | degraded | down | maintenance | unknown",
+                   "uptime_30d": 99.98, "days": [{ "date": "2026-12-17", "uptime": 100 }] }],
+  "incidents": [{ "title": "Payments: ongoing incident", "status": "investigating", "started_at": "…", "resolved_at": null,
+                  "updates": [{ "body": "We are investigating.", "at": "…" }] }],
+  "maintenance": [{ "title": "Database upgrade", "description": null, "starts_at": "…", "ends_at": "…", "components": ["Payments"] }],
+  "generated_at": "…"
+}
+```
+Privacy rules (enforced in `app.get_public_status`, tested in pgTAP `08_saas.sql`, API `saas.test.ts` and Playwright `status-page.spec.ts`): only published pages; only selected monitors, under their display name; incidents only when they have a public update, titled from the display name; only public updates; only public maintenance on selected monitors. Never: URLs, hosts, internal monitor names, incident causes, status codes, response times, error text, ids, emails. `uptime_30d`/`days` are omitted when `show_uptime` is off.
+
+The API keeps each payload in isolate memory for 30 s; if the database fails it serves a copy up to 10 minutes old with `X-Status-Stale: 1`, otherwise 500.
+
+## 11. Usage, plans and API keys
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET | `/v1/orgs/{orgId}/usage` | viewer | Monitors, agents, checks this month, notifications sent vs. limits. |
-| GET | `/v1/plans` | none | Plan definitions (Free/Pro/Business as design targets; only "Beta" is assignable, no payments). |
+| GET | `/v1/orgs/{orgId}/usage` | viewer | `{ plan_id, period_start, items: [{ key, used, limit }], activity: { checks_this_month, notifications_sent_this_month, agent_samples_today } }`. Items: monitors, agents, members, status_pages, api_keys. |
+| GET | `/v1/plans` | none | Plan definitions. Only Beta is assignable; there are no payments (billing provider `none`). |
+| GET | `/v1/orgs/{orgId}/api-keys` | admin | Keys without secrets: name, prefix, scopes, expiry, revoked, last used (to the minute), creator. |
+| POST | `/v1/orgs/{orgId}/api-keys` | admin | `{ name, scopes: ["read"] \| ["read","write"], expires_in_days?: 1–365 \| null }` → `201 { api_key, token }`, token shown once. `409 LIMIT_API_KEYS` (beta: 3 active). |
+| POST | `/v1/orgs/{orgId}/api-keys/{id}/revoke` | admin | Effective on the next request. |
+
+Using a key: `Authorization: ApiKey cpk_<prefix>_<secret>`. A key:
+- works only on `/v1/orgs/{its org}/…` (anything else is `403`);
+- acts as the admin who created it and stops working if that person leaves the org;
+- is capped at **viewer** (`read`) or **member** (`write`) both in the API and in the database (`cp_max_role` claim read by `private.require_role`), so it can never manage keys, members, channels, servers or status pages;
+- with only `read`, any non-GET request is `403`;
+- unknown, wrong, expired and revoked keys all get the same `401`.
 
 ## 12. Admin (operator only)
 

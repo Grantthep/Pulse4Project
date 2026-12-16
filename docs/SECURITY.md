@@ -75,6 +75,8 @@ Internal or private targets are **not** monitored from the cloud. A future "agen
 - Access tokens short-lived (1 h default), refresh token rotation and reuse detection enabled.
 - API verifies JWTs locally with Supabase's JWKS (asymmetric signing keys), checks `aud`, `iss`, `exp`.
 - **Deviation from master plan**: tokens live in browser storage, not HTTP-only cookies (ADR-006). Consequence: no CSRF exposure because the API ignores cookies; XSS would expose tokens, so CSP is strict (`script-src 'self'`, no inline scripts, no `unsafe-eval`), React escaping only, `dangerouslySetInnerHTML` banned by lint rule, user markdown (postmortems, incident updates) rendered through a sanitizer with an allowlist.
+- **Org API keys** (Phase 5): `cpk_<prefix>_<secret>`, SHA-256 stored, optional expiry (≤ 1 year), revocable, `last_used_at` recorded to the minute. A key is bound to one org's URL space, acts as its creating admin (and dies if that admin leaves), and is capped at viewer/member in the API and again in the database through the `cp_max_role` claim, which only the API can set (Supabase-signed JWTs cannot carry it). All failure cases return the same 401.
+- **Public status pages** (Phase 5): served by `app.get_public_status`, a whitelist of display names, states, daily uptime, public incident updates and public maintenance. Tested to contain no URL, host, internal name, cause, status code, timing, private note, email or UUID (pgTAP, API and Playwright).
 - Argon2id: not applicable for user passwords (Supabase Auth hashes them). High-entropy machine tokens (agent, API key, heartbeat, invite) are random 256-bit values stored as SHA-256, which is the right tool for non-guessable secrets.
 
 ## 5. Secrets

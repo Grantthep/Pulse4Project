@@ -1,4 +1,8 @@
 import { ServerDetailPage, ServersPage } from './pages/app/servers';
+import { StatusPagesPage } from './pages/app/status-pages';
+import { MaintenancePage } from './pages/app/maintenance';
+import { UsagePage } from './pages/app/api-usage';
+import { PublicStatusPage } from './pages/public/status';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './lib/auth';
@@ -28,6 +32,7 @@ export const routes = [
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: authed(<ResetPasswordPage />) },
   { path: '/invite', element: <InvitePage /> },
+  { path: '/status/:slug', element: <PublicStatusPage /> },
   { path: '/app', element: authed(<AppHome />) },
   { path: '/app/new', element: authed(<CreateOrgPage />) },
   { path: '/app/account', element: authed(<AccountPage />) },
@@ -37,6 +42,9 @@ export const routes = [
   { path: '/app/orgs/:orgId/monitors/:monitorId', element: authed(<MonitorDetailPage />) },
   { path: '/app/orgs/:orgId/servers', element: authed(<ServersPage />) },
   { path: '/app/orgs/:orgId/servers/:agentId', element: authed(<ServerDetailPage />) },
+  { path: '/app/orgs/:orgId/status-pages', element: authed(<StatusPagesPage />) },
+  { path: '/app/orgs/:orgId/maintenance', element: authed(<MaintenancePage />) },
+  { path: '/app/orgs/:orgId/usage', element: authed(<UsagePage />) },
   { path: '/app/orgs/:orgId/domains', element: authed(<DomainsPage />) },
   { path: '/app/orgs/:orgId/incidents', element: authed(<IncidentsPage />) },
   { path: '/app/orgs/:orgId/incidents/:incidentId', element: authed(<IncidentDetailPage />) },
