@@ -1,0 +1,151 @@
+name: Deploy to production
+
+# Manual only. Every run waits for approval on the protected "production" environment
+# (Settings → Environments → production → Required reviewers: Grantthep). Nothing deploys on push.
+#
+# Free plans only. Needs, in the production environment:
+#   secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SUPABASE_DB_URL (session pooler, for migrations),
+#              VITE_SUPABASE_PUBLISHABLE_KEY
+#   variables: SUPABASE_URL, API_URL, SITE_URL (e.g. https://cloudpulse.pages.dev), PAGES_PROJECT,
+#              HYPERDRIVE_ID (API, cloudpulse_api role), MONITOR_HYPERDRIVE_ID (cloudpulse_worker role),
+#              TELEGRAM_BOT_USERNAME (optional)
+# Worker secrets are set once by hand (docs/LAUNCH_CHECKLIST.md), never here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      components:
+        description: 'What to deploy'
+        type: choice
+        options: [all, database, api, monitor, web]
+        default: all
+      confirm:
+        description: 'Type "deploy production" to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify (lint, typecheck, unit tests, build)
+    runs-on: ubuntu-latest
+    if: inputs.confirm == 'deploy production' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm --filter @cloudpulse/shared --filter @cloudpulse/core --filter @cloudpulse/web test
+
+  deploy:
+    name: Deploy (${{ inputs.components }})
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check configuration
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_DB: ${{ secrets.SUPABASE_DB_URL != '' }}
+          COMPONENTS: ${{ inputs.components }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          API_URL: ${{ vars.API_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+          HYPERDRIVE_ID: ${{ vars.HYPERDRIVE_ID }}
+          MONITOR_HYPERDRIVE_ID: ${{ vars.MONITOR_HYPERDRIVE_ID }}
+        run: |
+          missing=""
+          need() { [ -n "$2" ] && [ "$2" != "false" ] || missing="$missing $1"; }
+          case "$COMPONENTS" in all|api|monitor|web) need CLOUDFLARE_API_TOKEN "$HAS_TOKEN";; esac
+          case "$COMPONENTS" in all|database) need SUPABASE_DB_URL "$HAS_DB";; esac
+          case "$COMPONENTS" in all|api) need SUPABASE_URL "$SUPABASE_URL"; need SITE_URL "$SITE_URL"; need HYPERDRIVE_ID "$HYPERDRIVE_ID";; esac
+          case "$COMPONENTS" in all|monitor) need SITE_URL "$SITE_URL"; need MONITOR_HYPERDRIVE_ID "$MONITOR_HYPERDRIVE_ID";; esac
+          case "$COMPONENTS" in all|web) need SUPABASE_URL "$SUPABASE_URL"; need API_URL "$API_URL"; need SITE_URL "$SITE_URL"; need PAGES_PROJECT "$PAGES_PROJECT";; esac
+          if [ -n "$missing" ]; then
+            echo "::error::Missing production settings:$missing (see docs/LAUNCH_CHECKLIST.md)"
+            exit 1
+          fi
+
+      - name: Database migrations
+        if: inputs.components == 'all' || inputs.components == 'database'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: npx -y supabase@3.6.0 db push --workdir packages/db --db-url "$SUPABASE_DB_URL"
+
+      - name: API Worker
+        if: inputs.components == 'all' || inputs.components == 'api'
+        working-directory: services/api
+        env:
+          HYPERDRIVE_ID: ${{ vars.HYPERDRIVE_ID }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+        run: |
+          [[ "$HYPERDRIVE_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::HYPERDRIVE_ID must be 32 hex characters"; exit 1; }
+          sed -i "s/HYPERDRIVE_ID_PLACEHOLDER/$HYPERDRIVE_ID/" wrangler.toml
+          pnpm exec wrangler deploy --env production \
+            --var "SUPABASE_URL:$SUPABASE_URL" \
+            --var "ALLOWED_ORIGINS:$SITE_URL" \
+            --var "APP_ORIGIN:$SITE_URL" \
+            ${TELEGRAM_BOT_USERNAME:+--var "TELEGRAM_BOT_USERNAME:$TELEGRAM_BOT_USERNAME"}
+
+      - name: Monitor Worker
+        if: inputs.components == 'all' || inputs.components == 'monitor'
+        working-directory: services/monitor
+        env:
+          MONITOR_HYPERDRIVE_ID: ${{ vars.MONITOR_HYPERDRIVE_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          [[ "$MONITOR_HYPERDRIVE_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::MONITOR_HYPERDRIVE_ID must be 32 hex characters"; exit 1; }
+          sed -i "s/MONITOR_HYPERDRIVE_ID_PLACEHOLDER/$MONITOR_HYPERDRIVE_ID/" wrangler.toml
+          pnpm exec wrangler deploy --env production --var "APP_ORIGIN:$SITE_URL"
+
+      - name: Web (Cloudflare Pages)
+        if: inputs.components == 'all' || inputs.components == 'web'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_URL: ${{ vars.API_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          pnpm --filter @cloudpulse/web build
+          pnpm --filter @cloudpulse/api exec wrangler pages deploy ../../apps/web/dist \
+            --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
+
+      - name: Smoke check
+        if: inputs.components == 'all' || inputs.components == 'api'
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$API_URL/healthz"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::API health check failed after deploy"
+          exit 1

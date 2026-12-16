@@ -1,0 +1,16 @@
+{
+  "name": "@cloudpulse/load",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "load": "node run.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test guard.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "jose": "^6.3.1",
+    "postgres": "^4.3.0"
+  }
+}

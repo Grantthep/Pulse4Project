@@ -131,6 +131,13 @@ export function createApp(deps: AppDeps): App {
     const header = c.req.header('authorization') ?? '';
     const key = /^ApiKey\s+cpk_([a-z0-9]{8})_([A-Za-z0-9_-]{43})$/.exec(header);
     if (key) {
+      // Each attempt costs a database query, so API key authentication is limited per client IP
+      // before the lookup (security review F-1). Normal per-key limits still apply afterwards.
+      const ip = c.req.header('cf-connecting-ip') ?? 'anonymous';
+      if (!(await deps.getRateLimiter(c.env).allow('read', `apikey:${ip}`))) {
+        c.header('Retry-After', '60');
+        throw new AppError('RATE_LIMITED', 'Slow down and try again in a minute.');
+      }
       const [row] = await c.get('db').asAnon(
         (tx) => tx<{ org_id: string; user_id: string; email: string; scopes: string[] }[]>`
           select org_id, user_id, email, scopes from app.authenticate_api_key(${key[1]!}, ${key[2]!})`,

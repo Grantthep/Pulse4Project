@@ -212,6 +212,18 @@ importers:
         specifier: ^4.3.0
         version: 4.3.0
 
+  tests/load:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
+      postgres:
+        specifier: ^4.3.0
+        version: 4.3.0
+
 packages:
 
   '@adobe/css-tools@4.5.0':
