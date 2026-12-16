@@ -1,0 +1,3 @@
+# Test fixture (a domain verification token, not a secret) in a commit made before the inline
+# "gitleaks:allow" annotation was added. Format: <commit>:<file>:<rule>:<line>
+e5bd2a50f801d59e19630ca7086aa7a306feddc0:packages/core/test/check.test.ts:generic-api-key:165
