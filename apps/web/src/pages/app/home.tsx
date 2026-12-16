@@ -19,10 +19,19 @@ import { Input } from '../../components/ui/input';
 import { LoadingRows, Skeleton } from '../../components/ui/skeleton';
 import { useToast } from '../../components/ui/toast';
 import { api, errorMessage } from '../../lib/api';
-import { keys, useDashboard, useMe, useMonitors, useOrg, type OrgDetail } from '../../lib/queries';
+import {
+  keys,
+  useAgents,
+  useDashboard,
+  useMe,
+  useMonitors,
+  useOrg,
+  type OrgDetail,
+} from '../../lib/queries';
 import { formatMs, formatUptime, timeAgo } from '../../components/status';
 import { MonitorTable } from './monitors';
 import { IncidentList } from './incidents';
+import { AgentTable } from './servers';
 import { useIncidents } from '../../lib/queries';
 
 /** /app — sends the user to their last organization, their first one, or onboarding. */
@@ -132,6 +141,33 @@ function Limit({ label, value }: { label: string; value: string }) {
   );
 }
 
+function Servers({ orgId }: { orgId: string }) {
+  const agents = useAgents(orgId);
+  return (
+    <Card>
+      <CardHeader
+        title="Servers"
+        actions={
+          <Link to={`/app/orgs/${orgId}/servers`} className="text-sm text-accent hover:underline">
+            Manage
+          </Link>
+        }
+      />
+      {agents.isPending ? (
+        <LoadingRows rows={2} />
+      ) : agents.isError ? (
+        <p className="p-5 text-down">{errorMessage(agents.error)}</p>
+      ) : agents.data.data.length === 0 ? (
+        <EmptyState icon={Server} title="No servers yet">
+          Install the agent to watch CPU, memory and disk.
+        </EmptyState>
+      ) : (
+        <AgentTable orgId={orgId} agents={agents.data.data} />
+      )}
+    </Card>
+  );
+}
+
 export function OverviewPage() {
   const { orgId = '' } = useParams();
   const org = useOrg(orgId);
@@ -153,10 +189,7 @@ export function OverviewPage() {
           <Dashboard orgId={org.data.id} />
           <div className="grid gap-6 md:grid-cols-2">
             <OpenIncidents orgId={org.data.id} />
-            <Card>
-              <CardHeader title="Servers" />
-              <EmptyState icon={Server} title="The Go server agent arrives in Phase 4" />
-            </Card>
+            <Servers orgId={org.data.id} />
           </div>
           <Card>
             <CardHeader

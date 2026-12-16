@@ -65,6 +65,8 @@ export interface WorkerDb {
   claimDeliveries(limit: number): Promise<ClaimedDelivery[]>;
   completeDeliveries(results: DeliveryResult[]): Promise<number>;
   runMaintenance(): Promise<Record<string, unknown>>;
+  /** Opens offline incidents for agents that stopped reporting. Returns how many. */
+  checkAgentsOffline(): Promise<number>;
   claim(limit: number, shard: number, runner: string): Promise<ClaimedCheck[]>;
   complete(results: CompletedCheck[]): Promise<number>;
   recordRun(run: RunRecord): Promise<void>;
@@ -112,7 +114,14 @@ export function createWorkerDb(connectionString: string): WorkerDb {
       const [row] = await sql<
         { r: Record<string, unknown> }[]
       >`select worker.run_maintenance() as r`;
-      return row?.r ?? {};
+      const [agents] = await sql<
+        { r: Record<string, unknown> }[]
+      >`select worker.run_agent_maintenance() as r`;
+      return { ...(row?.r ?? {}), ...(agents?.r ?? {}) };
+    },
+    async checkAgentsOffline() {
+      const [row] = await sql<{ n: number }[]>`select worker.check_agents_offline() as n`;
+      return row?.n ?? 0;
     },
     async recordRun(run) {
       await sql`select worker.record_run(${sql.json(run as never)})`;

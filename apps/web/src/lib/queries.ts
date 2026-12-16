@@ -1,4 +1,6 @@
 import type {
+  Agent,
+  AgentMetricPoint,
   CheckResult,
   DashboardSummary,
   Domain,
@@ -203,5 +205,32 @@ export const useDeliveries = (org: string, enabled: boolean) =>
     queryKey: reliabilityKeys.deliveries(org),
     queryFn: () => api<{ data: Delivery[] }>(`/v1/orgs/${org}/deliveries?limit=50`),
     enabled,
+    ...LIVE,
+  });
+
+// ---- Server agents (Phase 4) ----
+export const agentKeys = {
+  agents: (org: string) => ['org', org, 'agents'] as const,
+  agent: (org: string, id: string) => ['org', org, 'agents', id] as const,
+  metrics: (org: string, id: string, range: string) =>
+    ['org', org, 'agents', id, 'metrics', range] as const,
+};
+export const useAgents = (org: string) =>
+  useQuery({
+    queryKey: agentKeys.agents(org),
+    queryFn: () => api<{ data: Agent[] }>(`/v1/orgs/${org}/agents`),
+    ...LIVE,
+  });
+export const useAgent = (org: string, id: string) =>
+  useQuery({
+    queryKey: agentKeys.agent(org, id),
+    queryFn: () => api<Agent>(`/v1/orgs/${org}/agents/${id}`),
+    ...LIVE,
+  });
+export const useAgentMetrics = (org: string, id: string, range: '24h' | '7d' | '30d') =>
+  useQuery({
+    queryKey: agentKeys.metrics(org, id, range),
+    queryFn: () =>
+      api<{ data: AgentMetricPoint[] }>(`/v1/orgs/${org}/agents/${id}/metrics?range=${range}`),
     ...LIVE,
   });

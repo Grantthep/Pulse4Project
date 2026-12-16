@@ -41,6 +41,9 @@ export default {
       });
       // Only shard 0 sends notifications, so a second shard never doubles the subrequest load.
       if (intVar(env.SHARD, 0, 0, 3) === 0) {
+        // Agent offline detection is one DB call; its alerts go out in the same tick.
+        const offline = await db.checkAgentsOffline();
+        if (offline > 0) log('agents_offline', { count: offline });
         const n = await dispatchNotifications(db, {
           limit: intVar(env.NOTIFY_PER_RUN, 4, 0, 4),
           appOrigin: env.APP_ORIGIN ?? 'http://localhost:5173',

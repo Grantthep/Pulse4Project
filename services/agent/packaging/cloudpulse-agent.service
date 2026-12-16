@@ -1,0 +1,35 @@
+# /etc/systemd/system/cloudpulse-agent.service
+# Install: see docs/AGENT.md. The agent needs no root privileges: it reads /proc and statfs.
+[Unit]
+Description=CloudPulse server agent
+Documentation=https://github.com/Grantthep/Pulse4Project/blob/main/docs/AGENT.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=cloudpulse
+Group=cloudpulse
+Environment=CLOUDPULSE_URL=https://api.example.com
+Environment=CLOUDPULSE_TOKEN_FILE=/etc/cloudpulse/token
+ExecStart=/usr/local/bin/cloudpulse-agent run
+# Exit code 0 (token rejected) stops for good; crashes restart.
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

@@ -17,6 +17,7 @@ import {
   Siren,
   User,
   Users,
+  Server,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
@@ -130,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? [
         { to: `/app/orgs/${orgId}`, label: 'Overview', icon: LayoutDashboard, end: true },
         { to: `/app/orgs/${orgId}/monitors`, label: 'Monitors', icon: Activity },
+        { to: `/app/orgs/${orgId}/servers`, label: 'Servers', icon: Server },
         { to: `/app/orgs/${orgId}/incidents`, label: 'Incidents', icon: Siren },
         { to: `/app/orgs/${orgId}/domains`, label: 'Domains', icon: Globe },
         { to: `/app/orgs/${orgId}/notifications`, label: 'Notifications', icon: BellRing },

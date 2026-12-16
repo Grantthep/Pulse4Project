@@ -1,9 +1,9 @@
 # CloudPulse development progress
 
-Last updated: 2026-12-10 (Phase 3)
+Last updated: 2026-12-17 (Phase 4)
 
 ## Current phase
-**Phase 3 — Reliability: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
+**Phase 4 — Infrastructure monitoring: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
 
 ## Phase status
 | Phase | Status | Notes |
@@ -12,7 +12,7 @@ Last updated: 2026-12-10 (Phase 3)
 | 1 Foundation | ✅ Built, ⏳ in review | See Phase 1 log |
 | 2 Core monitoring MVP | ✅ Built, ⏳ in review | See Phase 2 log |
 | 3 Reliability | ✅ Built, ⏳ in review | See Phase 3 log |
-| 4 Infrastructure monitoring | Not started | |
+| 4 Infrastructure monitoring | ✅ Built, ⏳ in review | See Phase 4 log |
 | 5 SaaS features | Not started | |
 | 6 Advanced + public site | Not started | |
 | 7 Production launch | Not started | Needs explicit deploy approval |
@@ -70,8 +70,23 @@ Last updated: 2026-12-10 (Phase 3)
 - Restore drill: two local databases dumped, encrypted, restored into a fresh migrated database; every table's row count matched.
 - Not measured yet (needs a deployment): detection time and alert latency (BENCHMARKS.md).
 
+## Phase 4 log
+- Migration `20261210000400_agents.sql`: agents (token prefix + SHA-256 hash, host info, health, last sample, per-agent thresholds), raw metrics keyed on `(agent_id, ts)`, hourly rollups, agent incidents (one open per agent and rule), `app.create_agent` / `revoke_agent` / `delete_agent` / `update_agent`, `app.ingest_agent_metrics` (anon; auth, rate limit, idempotent insert, thresholds, offline recovery), `worker.check_agents_offline`, `worker.run_agent_maintenance`. Beta limit 1 agent per org, 20 globally.
+- API: agent CRUD, thresholds, chart metrics (24h/7d raw, 30d rollups), `POST /agent/metrics` with `Authorization: Agent …`, 64 KB body cap, 401/403/422/429 mapped for the agent.
+- Monitor Worker: offline check every minute (shard 0, before notifications), agent rollups and retention in the hourly maintenance.
+- Go agent `services/agent`: Linux (`/proc`, `statfs`) and Windows (kernel32) collectors, 1,440-sample ring buffer with drop counter, batches of ≤ 30, exponential backoff with jitter, `Retry-After`, stop on 401/403, graceful shutdown with a final flush, Windows service support, hardened systemd unit.
+- Web: Servers page (register, one-time token with Linux/Windows install commands, list), server detail (CPU/memory/disk small-multiple charts with threshold lines, 24h/7d/30d, health warnings, thresholds form, revoke, delete), Servers card on the Overview.
+- CI: Go job (gofmt, vet for Linux and Windows, `go test -race`, cross-build 4 targets, govulncheck). `agent-release.yml` publishes binaries + `checksums.txt` on `agent-v*` tags.
+- Docs: AGENT.md (install, options, behaviour, alerts), API §9, ARCHITECTURE §7 and ADRs 023–026, budget update.
+
+### Phase 4 test results (run locally on 2026-12-17)
+- pgTAP: 8 files, 163 assertions (30 new): token format and hash-only storage, plan limit, roles, tenant isolation, wrong secret and unknown prefix give the same answer, batch accepted, **replayed batch creates no duplicates**, stale and out-of-range samples, 30-sample cap, rate limit, CPU and disk incidents open once and resolve, offline reported once and resolved by the next upload, rollups match raw data, retention, **revoked token stops ingest**.
+- Go: collectors with fake `/proc` and `statfs`, ring buffer bounds (100,000 pushes keep 1,440), upload status mapping, backoff growth/cap/jitter floor, backlog drains in 30-sample batches without repeats, rejected batch dropped, revoked token stops `Run`, graceful shutdown flushes. All pass with `-race`; `GOOS=windows go vet` clean; 4 cross-builds OK.
+- API: 7 new tests (43 total). Monitor Worker: 14. Web: 15. Core: 87. Shared: 12. Lint, typecheck, gitleaks clean.
+- Live smoke: the real agent binary uploaded to the real API in workerd (`wrangler dev`) backed by Postgres; the agent row showed host info and the sample.
+
 ## Next
-Phase 4 — Go server agent (Windows/Linux), registration and revocation, ingest, agent charts, CPU/memory/disk/offline alerts.
+Phase 5 — public status pages, maintenance windows, usage and entitlements, org API keys.
 
 ## Known limitations (by design, current plan)
 - Domain re-verification (daily) is not built yet; a domain stays verified until removed.
@@ -87,7 +102,8 @@ Phase 4 — Go server agent (Windows/Linux), registration and revocation, ingest
 - No provider-managed backups on Supabase Free; we rely on our own encrypted nightly dumps.
 
 ## Unfinished features
-Everything in Phases 4–7. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
+Everything in Phases 5–7. Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
 
 ## Measured numbers
-None yet. All numbers in docs are estimates until Phase 2 benchmarks.
+- Agent (Linux amd64, Go 1.24, idle host, 2026-12-17): RSS 7.3 MB steady; CPU time under 10 ms in the first minute (below `/proc` tick resolution); binary 9.0 MB (Linux), 9.3 MB (Windows). Windows resource use still needs a Windows machine.
+- Everything else in docs is an estimate until a deployment exists (see Grant's checklist).

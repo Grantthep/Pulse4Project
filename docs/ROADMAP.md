@@ -48,7 +48,7 @@ Acceptance
 - Restore drill: dump restored into a fresh local stack and row counts match.
 - Measured detection time and alert latency in BENCHMARKS.md.
 
-## Phase 4 — Infrastructure monitoring
+## Phase 4 — Infrastructure monitoring (built, PR 5)
 Scope: Go agent (Windows, Linux amd64/arm64), registration and revocation, ingest endpoint, agent charts, CPU/memory/disk/offline rules, GitHub Releases with checksums, install docs (systemd unit, Windows service).
 Acceptance: Go tests for collectors (with fakes), buffer bounds, backoff; agent resource use measured (CPU %, RSS) on both OSes and recorded; revoked token stops ingest within one upload; replayed batch creates no duplicates.
 
