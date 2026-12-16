@@ -22,7 +22,9 @@ function b64urlDecode(s: string): Uint8Array<ArrayBuffer> {
 }
 
 export async function importSecretKey(base64Key: string): Promise<CryptoKey> {
-  const raw = b64urlDecode(base64Key.trim().replace(/=+$/, ''));
+  let k = base64Key.trim();
+  while (k.endsWith('=')) k = k.slice(0, -1); // no regex: linear on any input
+  const raw = b64urlDecode(k);
   if (raw.byteLength !== 32) throw new Error('CHANNEL_SECRET_KEY must be 32 bytes, base64 encoded');
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }

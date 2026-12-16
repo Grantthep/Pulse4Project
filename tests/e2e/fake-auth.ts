@@ -137,6 +137,7 @@ createServer(async (req, res) => {
     if (url.pathname === '/auth/v1/logout') return res.writeHead(204).end();
     send(res, 404, { msg: `fake-auth: ${req.method} ${url.pathname} not implemented` });
   } catch (e) {
-    send(res, 500, { msg: String(e) });
+    console.error('fake-auth error', e);
+    send(res, 500, { msg: 'fake auth server error' });
   }
 }).listen(AUTH_PORT, () => console.log(`fake auth on ${AUTH_URL}`));
