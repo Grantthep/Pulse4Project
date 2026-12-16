@@ -1,3 +1,4 @@
+import { AssistantSettingsCard } from '../../components/AssistantSettingsCard';
 import { hasRole, updateMeSchema, updateOrgSchema } from '@cloudpulse/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -289,6 +290,7 @@ export function AccountPage() {
           </Button>
         </form>
       </Card>
+      <AssistantSettingsCard />
     </AppShell>
   );
 }

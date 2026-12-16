@@ -241,6 +241,10 @@ Using a key: `Authorization: ApiKey cpk_<prefix>_<secret>`. A key:
 - with only `read`, any non-GET request is `403`;
 - unknown, wrong, expired and revoked keys all get the same `401`.
 
+## 11a. Reports
+
+`GET /v1/orgs/{org}/reports/monthly?month=YYYY-MM[&format=csv]` (viewer). UTC calendar month. Per monitor: `checks`, `failures`, `uptime_pct` (null with no checks), `avg_ms` and `max_ms` (successful checks), `incidents` started in the month and `downtime_minutes` (automatic incident time clipped to the month). `complete` is false while the month is running. Future months return `422`. With `format=csv` the body is `text/csv` with a `Content-Disposition` filename `cloudpulse-uptime-YYYY-MM.csv`; cells that could be read as spreadsheet formulas are prefixed with `'`. Data comes from daily rollups (kept 400 days), hourly rollups and raw results not yet rolled up, so the current day is included.
+
 ## 12. Admin (operator only)
 
 `/v1/admin/*` restricted to users listed in `system_settings.operators`: global settings and caps, degraded mode, kill switch, blocked domains, `needs_attention` monitors, quota snapshots. Audited.

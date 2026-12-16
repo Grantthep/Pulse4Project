@@ -98,11 +98,12 @@ Sizes include tuple header, alignment, primary key index and an allowance for de
 | `worker_runs` (7 days) | 200 B | 3 crons ≈ 1,465 / day × 7 | 2 MB | same | 2 MB |
 | `notification_deliveries` (30 days) | 400 B | ≤ 200 / day × 30 | 2.4 MB | same | 2.4 MB |
 | `audit_logs` (90 days) | 400 B | ~200 / day × 90 | 7.2 MB | same | 7.2 MB |
+| `monitor_rollups_daily` (400 days, Phase 6) | 100 B | 50 × 400 = 20,000 | 2 MB | 40,000 | 4 MB |
 | Tenancy, monitors, incidents, status pages | – | small | < 5 MB | – | < 5 MB |
 | Supabase system schemas (auth, storage, extensions) | – | – | ~ 30 MB (est., measure in Phase 1) | – | ~ 30 MB |
-| **Total** | | | **≈ 96 MB** | | **≈ 115 MB** |
+| **Total** | | | **≈ 98 MB** | | **≈ 119 MB** |
 
-That is 19–23 % of the 500 MB quota. Storage is not the binding constraint. Alerts: warning at 250 MB (50 %), degraded mode at 400 MB (80 %): retention shortens to 3 days raw and new monitors are refused.
+That is 20–24 % of the 500 MB quota (est.). Storage is not the binding constraint. Alerts: warning at 250 MB (50 %), degraded mode at 400 MB (80 %): retention shortens to 3 days raw and new monitors are refused.
 
 Measurement: `pg_total_relation_size` per table is recorded daily into `quota_snapshots` from Phase 3.
 
@@ -226,3 +227,8 @@ Retrieved 2026-12-10.
 - Supabase Acceptable Use Policy: https://supabase.com/aup
 - Discord rate limits: https://docs.discord.com/developers/topics/rate-limits
 - Telegram Bot FAQ: https://core.telegram.org/bots/faq
+
+## Phase 6 additions
+- Daily rollups: one extra statement in the hourly maintenance run (upsert for 2 days, then a batched delete). No new cron, no subrequests beyond the existing database connection.
+- Reports: one query per report request, from an authenticated user; not cached (private data). Expected volume is a few requests per org per month.
+- Marketing site: static files on Pages (free, unlimited); no Worker requests. The optional AI assistant talks to the user's own computer and costs nothing on our side.

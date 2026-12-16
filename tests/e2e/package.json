@@ -12,6 +12,7 @@
     "@cloudpulse/monitor": "workspace:*"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
     "@types/node": "^26.6.11",
     "jose": "^6.3.1",

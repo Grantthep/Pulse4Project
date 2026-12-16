@@ -17,9 +17,10 @@
   --color-electric-400: #60a5fa;
   --color-electric-500: #3b82f6;
   --color-electric-600: #2563eb;
-  --color-up: #16a34a;
-  --color-degraded: #d97706;
-  --color-down: #dc2626;
+  /* Status colors are theme variables so text meets WCAG AA (4.5:1) on both backgrounds. */
+  --color-up: var(--up);
+  --color-degraded: var(--degraded);
+  --color-down: var(--down);
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -42,6 +43,9 @@
   --accent: #2563eb;
   --accent-fg: #ffffff;
   --ring: #3b82f6;
+  --up: #15803d;
+  --degraded: #92400e;
+  --down: #b91c1c;
   color-scheme: light;
 }
 
@@ -52,9 +56,12 @@
   --border: #1f2c47;
   --fg: #e8edf5;
   --muted: #93a0b5;
-  --accent: #3b82f6;
-  --accent-fg: #ffffff;
+  --accent: #60a5fa;
+  --accent-fg: #07101f;
   --ring: #60a5fa;
+  --up: #22c55e;
+  --degraded: #f59e0b;
+  --down: #f87171;
   color-scheme: dark;
 }
 
@@ -83,4 +90,9 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Prerendered marketing markup is hidden on app routes until React replaces it (theme-init.js). */
+.spa-route [data-prerendered] {
+  display: none;
 }

@@ -93,10 +93,7 @@ export function SignInPage() {
       footer={
         <>
           No account?{' '}
-          <Link
-            className="text-accent hover:underline"
-            to={`/sign-up?next=${encodeURIComponent(next)}`}
-          >
+          <Link className="text-accent underline" to={`/sign-up?next=${encodeURIComponent(next)}`}>
             Create one
           </Link>
         </>
@@ -168,10 +165,7 @@ export function SignUpPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link
-            className="text-accent hover:underline"
-            to={`/sign-in?next=${encodeURIComponent(next)}`}
-          >
+          <Link className="text-accent underline" to={`/sign-in?next=${encodeURIComponent(next)}`}>
             Sign in
           </Link>
         </>
@@ -217,7 +211,7 @@ export function ForgotPasswordPage() {
     <AuthLayout
       title="Reset your password"
       footer={
-        <Link className="text-accent hover:underline" to="/sign-in">
+        <Link className="text-accent underline" to="/sign-in">
           Back to sign in
         </Link>
       }
