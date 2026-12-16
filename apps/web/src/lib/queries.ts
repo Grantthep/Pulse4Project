@@ -109,3 +109,99 @@ export const useDashboard = (org: string) =>
     queryFn: () => api<DashboardSummary>(`/v1/orgs/${org}/dashboard`),
     ...LIVE,
   });
+
+// ---- Incidents and notifications (Phase 3) ----
+export type IncidentStatus = 'investigating' | 'identified' | 'monitoring' | 'resolved';
+export type IncidentSeverity = 'minor' | 'major' | 'critical';
+export interface Incident {
+  id: string;
+  monitor_id: string | null;
+  monitor_name: string | null;
+  title: string;
+  status: IncidentStatus;
+  severity: IncidentSeverity;
+  auto: boolean;
+  cause: string | null;
+  started_at: string;
+  acknowledged_at: string | null;
+  acknowledged_by_email: string | null;
+  assignee_id: string | null;
+  assignee_email: string | null;
+  resolved_at: string | null;
+  postmortem: string | null;
+}
+export interface IncidentEvent {
+  id: number;
+  kind: string;
+  body: string | null;
+  public: boolean;
+  actor_email: string | null;
+  created_at: string;
+}
+export interface Channel {
+  id: string;
+  type: 'discord' | 'telegram';
+  name: string;
+  enabled: boolean;
+  notify_on: string[];
+  monitor_ids: string[] | null;
+  secret_hint: string | null;
+  telegram_linked: boolean;
+  telegram_chat_title: string | null;
+  link_expires_at: string | null;
+  disabled_reason: string | null;
+  created_at: string;
+}
+export interface TelegramLink {
+  code: string;
+  command: string;
+  deep_link: string | null;
+  expires_in_s: number;
+}
+export interface Delivery {
+  id: number;
+  channel_id: string;
+  channel_name: string;
+  incident_id: string | null;
+  event: string;
+  status: 'pending' | 'sending' | 'sent' | 'failed';
+  attempts: number;
+  last_error: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export const reliabilityKeys = {
+  incidents: (org: string, status?: string) => ['org', org, 'incidents', status ?? 'all'] as const,
+  incident: (org: string, id: string) => ['org', org, 'incident', id] as const,
+  channels: (org: string) => ['org', org, 'channels'] as const,
+  deliveries: (org: string) => ['org', org, 'deliveries'] as const,
+};
+
+export const useIncidents = (org: string, status?: 'open' | 'resolved') =>
+  useQuery({
+    queryKey: reliabilityKeys.incidents(org, status),
+    queryFn: () =>
+      api<{ data: Incident[] }>(`/v1/orgs/${org}/incidents${status ? `?status=${status}` : ''}`),
+    ...LIVE,
+  });
+export const useIncident = (org: string, id: string) =>
+  useQuery({
+    queryKey: reliabilityKeys.incident(org, id),
+    queryFn: () =>
+      api<{ incident: Incident; events: IncidentEvent[] }>(`/v1/orgs/${org}/incidents/${id}`),
+    ...LIVE,
+  });
+export const useChannels = (org: string, enabled: boolean) =>
+  useQuery({
+    queryKey: reliabilityKeys.channels(org),
+    queryFn: () => api<{ data: Channel[] }>(`/v1/orgs/${org}/channels`),
+    enabled,
+  });
+export const useDeliveries = (org: string, enabled: boolean) =>
+  useQuery({
+    queryKey: reliabilityKeys.deliveries(org),
+    queryFn: () => api<{ data: Delivery[] }>(`/v1/orgs/${org}/deliveries?limit=50`),
+    enabled,
+    ...LIVE,
+  });

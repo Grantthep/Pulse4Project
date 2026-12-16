@@ -124,28 +124,38 @@ Not in Phase 2: custom request headers and notification `channel_ids` (Phase 3),
 
 ## 7. Incidents
 
+Implemented in Phase 3 (`services/api/src/routes/incidents.ts`).
+
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET | `/v1/orgs/{orgId}/incidents` | viewer | Filter `status`, `monitor_id`, `from`, `to`. |
-| POST | `/v1/orgs/{orgId}/incidents` | member | Manual incident. |
-| GET | `/v1/orgs/{orgId}/incidents/{id}` | viewer | With timeline. |
-| PATCH | `/v1/orgs/{orgId}/incidents/{id}` | member | Title, severity, status, assignee. |
-| POST | `/v1/orgs/{orgId}/incidents/{id}/acknowledge` | member | Acknowledge. |
-| POST | `/v1/orgs/{orgId}/incidents/{id}/events` | member | Note or public update `{ body, public }`. |
-| PUT | `/v1/orgs/{orgId}/incidents/{id}/postmortem` | member | Markdown postmortem (sanitised on render). |
+| GET | `/v1/orgs/{orgId}/incidents` | viewer | Open first, newest first. Filters `status=open\|resolved`, `monitor_id`, `limit` ≤ 200. |
+| POST | `/v1/orgs/{orgId}/incidents` | member | Manual incident `{ title, severity, monitor_id?, body? }`. `CONFLICT` if the monitor already has an open incident. |
+| GET | `/v1/orgs/{orgId}/incidents/{id}` | viewer | `{ incident, events }` (timeline). |
+| PATCH | `/v1/orgs/{orgId}/incidents/{id}` | member | Any of `title`, `severity`, `status`, `assignee_id` (must be a member, `null` to clear). Resolving sends the resolved alert. |
+| POST | `/v1/orgs/{orgId}/incidents/{id}/acknowledge` | member | Acknowledge (idempotent). |
+| POST | `/v1/orgs/{orgId}/incidents/{id}/events` | member | Note `{ body, public }`. Public notes are the only ones a status page will show (Phase 5). |
+| PUT | `/v1/orgs/{orgId}/incidents/{id}/postmortem` | member | Postmortem text. Always rendered as plain text, never as HTML. |
+
+Automatic incidents open when a monitor turns `down` and resolve when it recovers. A partial unique index allows at most one open incident per monitor. Internal errors (`error_category` 10) never change a monitor's state.
 
 ## 8. Notifications
 
+Implemented in Phase 3 (`services/api/src/routes/channels.ts`, `telegram.ts`). All channel endpoints are admin-only.
+
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET | `/v1/orgs/{orgId}/channels` | viewer | List (secrets masked). |
-| POST | `/v1/orgs/{orgId}/channels` | admin | Discord `{ type: "discord", name, webhook_url }`; Telegram `{ type: "telegram", name }` → link code. |
-| POST | `/v1/orgs/{orgId}/channels/{id}/test` | admin | Send a test message (rate-limited). |
-| PATCH / DELETE | `/v1/orgs/{orgId}/channels/{id}` | admin | Update / delete. |
-| GET / POST | `/v1/orgs/{orgId}/rules` | viewer / admin | Rules: `monitor_down`, `monitor_up`, `latency_high`, `cpu_high`, `memory_high`, `disk_low`, `agent_offline`. |
-| PATCH / DELETE | `/v1/orgs/{orgId}/rules/{id}` | admin | |
-| GET | `/v1/orgs/{orgId}/deliveries` | admin | Delivery history with status and sanitized error. |
-| POST | `/v1/telegram/webhook` | Telegram secret header | Receives `/start <code>` to link a chat. Verifies `X-Telegram-Bot-Api-Secret-Token`. |
+| GET | `/v1/orgs/{orgId}/channels` | admin | List. Secrets are never returned; Discord shows a 4-character hint. |
+| POST | `/v1/orgs/{orgId}/channels` | admin | Discord `{ type: "discord", name, webhook_url, notify_on?, monitor_ids? }` (URL encrypted with AES-GCM before it reaches the database); Telegram `{ type: "telegram", name, … }` → `telegram_link { code, command, deep_link }`, valid 30 minutes. Max 10 per org. |
+| PATCH | `/v1/orgs/{orgId}/channels/{id}` | admin | `name`, `enabled`, `notify_on` (`incident_opened`, `incident_resolved`), `monitor_ids` (`null` = all), `webhook_url`. |
+| DELETE | `/v1/orgs/{orgId}/channels/{id}` | admin | Delete. |
+| POST | `/v1/orgs/{orgId}/channels/{id}/test` | admin | Queue a test message (one per minute). `202`. |
+| POST | `/v1/orgs/{orgId}/channels/{id}/link-code` | admin | New Telegram link code. |
+| GET | `/v1/orgs/{orgId}/deliveries` | admin | Delivery history (30 days) with status, attempts and a sanitized error. |
+| POST | `/telegram/webhook` | Telegram secret header | Handles `/start <code>` to link a chat. Checks `X-Telegram-Bot-Api-Secret-Token` against `TELEGRAM_WEBHOOK_SECRET`. |
+
+Delivery rules: outbox rows with a unique `dedupe_key`; 15-minute cooldown for repeat opening alerts per monitor and channel; up to 4 sends per cron minute; retries after 1, 5, 15 and 60 minutes (or the provider's `retry_after` if longer), giving up after 5 attempts; Discord 401/404 and Telegram 400/403 disable the channel with a reason shown in the UI.
+
+Deferred: latency, CPU, memory, disk and agent-offline alert rules (Phase 4 with the agent); in-app activity feed.
 
 ## 9. Agents
 

@@ -16,6 +16,9 @@ export const env: Env = {
   ALLOWED_ORIGINS: 'http://localhost:5173',
   APP_ORIGIN: 'http://localhost:5173',
   LOG_LEVEL: 'info',
+  CHANNEL_SECRET_KEY: btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i * 3))),
+  TELEGRAM_WEBHOOK_SECRET: 'tg-webhook-test-secret',
+  TELEGRAM_BOT_USERNAME: 'CloudPulseTestBot',
 };
 
 export function makeApp(

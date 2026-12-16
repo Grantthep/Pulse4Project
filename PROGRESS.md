@@ -1,9 +1,9 @@
 # CloudPulse development progress
 
-Last updated: 2026-12-10 (Phase 2)
+Last updated: 2026-12-10 (Phase 3)
 
 ## Current phase
-**Phase 2 — Core monitoring MVP: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
+**Phase 3 — Reliability: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
 
 ## Phase status
 | Phase | Status | Notes |
@@ -11,7 +11,7 @@ Last updated: 2026-12-10 (Phase 2)
 | 0 Planning | ✅ Approved | See docs/ |
 | 1 Foundation | ✅ Built, ⏳ in review | See Phase 1 log |
 | 2 Core monitoring MVP | ✅ Built, ⏳ in review | See Phase 2 log |
-| 3 Reliability | Not started | |
+| 3 Reliability | ✅ Built, ⏳ in review | See Phase 3 log |
 | 4 Infrastructure monitoring | Not started | |
 | 5 SaaS features | Not started | |
 | 6 Advanced + public site | Not started | |
@@ -54,11 +54,28 @@ Last updated: 2026-12-10 (Phase 2)
 - `wrangler dev --test-scheduled`: a cron tick claimed a monitor, ran the check and stored the result and run record inside the Workers runtime.
 - Not done yet (needs a real deployment, so it is on Grant's checklist): the canary SSRF experiment on a preview Worker and 3-day CPU/subrequest measurements (`docs/BENCHMARKS.md`).
 
+## Phase 3 log
+- Migration `20261210000300_reliability.sql`: incidents (one open per monitor via a partial unique index), incident timeline, notification channels (Discord webhook encrypted; Telegram linked with a one-time code), delivery outbox with dedupe, cooldown, backoff and auto-disable, hourly rollups, retention, daily quota snapshots, degraded mode (database ≥ 400 MB: 3-day raw retention, no new monitors).
+- `worker.complete_checks` now opens and resolves incidents in the same transaction, and internal errors no longer count as downtime. Pausing a monitor resolves its automatic incident.
+- `packages/core`: AES-GCM secret encryption bound to the org id; Discord and Telegram senders (mentions disabled, HTML escaped, `retry_after` honoured, channel disabled on 404/403).
+- Monitor Worker: sends up to 4 notifications after each minute's checks; hourly maintenance cron at :07.
+- API: incidents (list, create, detail with timeline, update, acknowledge, notes, postmortem), channels (CRUD, test, Telegram link code), delivery history, Telegram bot webhook, 30-day chart series from rollups.
+- Web: Incidents list and detail (status, severity, assignee, timeline, public notes, postmortem as plain text), Notifications page (Discord/Telegram setup with link instructions, per-event toggles, test button, delivery history), open incidents on the Overview.
+- Backups: nightly `backup.yml` (data-only dumps of auth.users + app schemas, age-encrypted, 7-day artifacts, skips until secrets exist), `scripts/restore.sh`, `docs/BACKUP_RESTORE.md`.
+- E2E: Playwright test of sign-up → email confirmation → org → domain → Discord channel → monitor → failing check → incident → Discord alert → acknowledge → recovery → resolved alert, against the real web app, API in workerd and Postgres, with a fake Supabase Auth.
+
+### Phase 3 test results (run locally on 2026-12-10, Postgres 16)
+- pgTAP: 7 files, 133 assertions (41 new), including: no duplicate open incident, internal errors ignored, cooldown, channel/monitor filters, viewers cannot see channels or deliveries, secrets and payloads unreadable, retry_after honoured, 404 disables, 5-attempt limit, rollups match raw data and are re-runnable, retention removes rows older than 7 days, degraded mode.
+- Core: 87. Monitor Worker: 13 (incl. "no secret appears in logs"). API: 36. Web: 12. Shared: 12. E2E: 1 Playwright scenario, passing.
+- Restore drill: two local databases dumped, encrypted, restored into a fresh migrated database; every table's row count matched.
+- Not measured yet (needs a deployment): detection time and alert latency (BENCHMARKS.md).
+
 ## Next
-Phase 3 — incidents, Discord/Telegram alerts, rollups and retention, quota guard, backups workflow, Playwright tests.
+Phase 4 — Go server agent (Windows/Linux), registration and revocation, ingest, agent charts, CPU/memory/disk/offline alerts.
 
 ## Known limitations (by design, current plan)
-- No Playwright end-to-end tests yet; they are scheduled for Phase 3 with the full sign-up → monitor → alert flow.
+- Domain re-verification (daily) is not built yet; a domain stays verified until removed.
+- Telegram needs Grant to create a bot with @BotFather and register the webhook (see SETUP.md).
 - The web bundle is ~780 kB before gzip (~230 kB gzipped); code splitting is planned with the marketing site in Phase 6.
 - Workers Rate Limiting on the Free plan is configured but not yet verified on a real deployment (local `wrangler dev` simulates it).
 - Org deletion also deletes that org's audit log (cascade).
@@ -70,7 +87,7 @@ Phase 3 — incidents, Discord/Telegram alerts, rollups and retention, quota gua
 - No provider-managed backups on Supabase Free; we rely on our own encrypted nightly dumps.
 
 ## Unfinished features
-Everything in Phases 3–7. Custom request headers on monitors (Phase 3). Org API keys (Phase 5), Google OAuth (optional).
+Everything in Phases 4–7. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
 
 ## Measured numbers
 None yet. All numbers in docs are estimates until Phase 2 benchmarks.

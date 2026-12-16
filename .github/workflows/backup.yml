@@ -1,0 +1,67 @@
+name: Nightly database backup
+
+# Encrypted pg_dump of the production Supabase database, kept as a GitHub Actions artifact for 7 days.
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL       read-capable connection string (session pooler, port 5432)
+#   BACKUP_AGE_RECIPIENT  an age public key (age1…). Keep the private key offline; it is never in GitHub.
+# Without both secrets the job does nothing and says so. Restore steps: docs/BACKUP_RESTORE.md.
+
+on:
+  schedule:
+    - cron: '17 19 * * *' # 19:17 UTC = 02:17 Asia/Bangkok
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_AGE_RECIPIENT" ]; then
+            echo "::notice::Backup skipped: SUPABASE_DB_URL and BACKUP_AGE_RECIPIENT secrets are not set yet."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install PostgreSQL 17 client and age
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-client-17 age
+      - name: Dump and encrypt
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y%m%dT%H%MZ)
+          mkdir -p out
+          work=$(mktemp -d)
+          # pg_dump ignores --schema when --table is given, so users and app data are two dumps.
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --format=custom --data-only --table=auth.users -f "$work/auth_users.dump"
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --format=custom --data-only \
+            --schema=public --schema=private -f "$work/app.dump"
+          tar -C "$work" -cf - auth_users.dump app.dump | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" > "out/cloudpulse-$stamp.tar.age"
+          rm -rf "$work"
+          ls -l out
+          test -s "out/cloudpulse-$stamp.tar.age"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          name: cloudpulse-backup
+          path: out/*.age
+          retention-days: 7
+          if-no-files-found: error

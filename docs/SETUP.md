@@ -52,6 +52,17 @@ curl 'http://localhost:8788/__scheduled?cron=*+*+*+*+*'
 Locally there is no real DNS record to verify, so mark a test domain verified by hand:
 `update public.verified_domains set status = 'verified', verified_at = now() where domain = 'example-you-own.com';`
 
+### Alerts (optional locally)
+
+Add to `services/api/.dev.vars` and `services/monitor/.dev.vars` the same key:
+
+```bash
+echo "CHANNEL_SECRET_KEY=$(openssl rand -base64 32)"
+```
+
+For Telegram, create a bot with @BotFather, then set `TELEGRAM_BOT_TOKEN` (monitor Worker), and `TELEGRAM_BOT_USERNAME` + `TELEGRAM_WEBHOOK_SECRET` (API). Telegram can only call a public HTTPS URL, so linking works on a deployed API: register it once with
+`curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<api-host>/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>&allowed_updates=[\"message\"]"`.
+
 ## 4. Configure the web app
 
 ```bash
@@ -69,6 +80,9 @@ make dev     # API on http://localhost:8787, web on http://localhost:5173
 Sign up at http://localhost:5173/sign-up, confirm through Mailpit, create an organization, and invite a second local user from **Members**.
 
 ## Tests
+
+`make e2e` runs the Playwright test (web + API in `wrangler dev` + Postgres + a fake Supabase Auth). The first time, install the browser: `pnpm --filter @cloudpulse/e2e exec playwright install chromium`.
+
 
 | Command | What runs | Needs |
 |---|---|---|

@@ -8,12 +8,16 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 
 [triggers]
-crons = ["* * * * *"]
+# Every minute: checks + notifications. Hourly at :07: rollups, retention, quota snapshot.
+crons = ["* * * * *", "7 * * * *"]
 
 [vars]
 SHARD = "0"
-# Checks per invocation. Each check can use up to 3 subrequests (2 redirects), plus 3 for the database.
-MAX_CHECKS = "14"
+# Per invocation: 12 checks x up to 3 subrequests (2 redirects) + 4 notifications + database < 50.
+MAX_CHECKS = "12"
+NOTIFY_PER_RUN = "4"
+APP_ORIGIN = "http://localhost:5173"
+# Secrets, set with `wrangler secret put`: CHANNEL_SECRET_KEY (same value as the API), TELEGRAM_BOT_TOKEN.
 CONCURRENCY = "5"
 LOG_LEVEL = "info"
 

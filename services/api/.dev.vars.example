@@ -3,3 +3,8 @@
 DATABASE_URL=postgres://cloudpulse_api:change-me-locally@127.0.0.1:54322/postgres
 # Local Supabase signs JWTs with this shared secret; production verifies with JWKS (leave unset there).
 SUPABASE_JWT_SECRET=super-secret-jwt-token-with-at-least-32-characters-long
+# Encrypts Discord webhook URLs. Same value in services/monitor/.dev.vars. Generate: openssl rand -base64 32
+CHANNEL_SECRET_KEY=
+# Telegram linking (optional): bot username and the secret registered with setWebhook.
+TELEGRAM_BOT_USERNAME=
+TELEGRAM_WEBHOOK_SECRET=

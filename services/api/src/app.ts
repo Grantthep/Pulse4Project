@@ -19,6 +19,9 @@ import { domainRoutes } from './routes/domains';
 import { monitorRoutes } from './routes/monitors';
 import { dashboardRoutes } from './routes/dashboard';
 import { heartbeatRoutes } from './routes/heartbeat';
+import { incidentRoutes } from './routes/incidents';
+import { channelRoutes } from './routes/channels';
+import { telegramRoutes } from './routes/telegram';
 
 export interface AppDeps {
   /** Returns a Db for this request and a function to release it after the response. */
@@ -129,7 +132,8 @@ export function createApp(deps: AppDeps): App {
     if (c.req.method === 'OPTIONS' || c.req.path === '/v1/openapi.json') return next();
     const key = c.get('user')?.sub ?? c.req.header('cf-connecting-ip') ?? 'anonymous';
     const sensitive =
-      /\/(invitations(\/accept)?|verify|rotate-token)$/.test(c.req.path) && c.req.method === 'POST';
+      /\/(invitations(\/accept)?|verify|rotate-token|test|link-code)$/.test(c.req.path) &&
+      c.req.method === 'POST';
     const cls = sensitive ? 'sensitive' : c.req.method === 'GET' ? 'read' : 'write';
     if (!(await deps.getRateLimiter(c.env).allow(cls, key))) {
       c.header('Retry-After', '60');
@@ -144,6 +148,7 @@ export function createApp(deps: AppDeps): App {
 
   app.route('/', systemRoutes());
   app.route('/', heartbeatRoutes(deps));
+  app.route('/', telegramRoutes(deps));
   app.route('/v1', meRoutes());
   app.route('/v1', orgRoutes());
   app.route('/v1', memberRoutes());
@@ -152,6 +157,8 @@ export function createApp(deps: AppDeps): App {
   app.route('/v1', domainRoutes());
   app.route('/v1', monitorRoutes());
   app.route('/v1', dashboardRoutes());
+  app.route('/v1', incidentRoutes());
+  app.route('/v1', channelRoutes());
 
   app.doc31('/v1/openapi.json', {
     openapi: '3.1.0',

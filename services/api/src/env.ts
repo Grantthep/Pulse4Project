@@ -15,4 +15,9 @@ export interface Env {
   RL_READ?: RateLimitBinding;
   RL_WRITE?: RateLimitBinding;
   RL_SENSITIVE?: RateLimitBinding;
+  /** Secret: base64 32-byte AES key that encrypts Discord webhook URLs (same value in the monitor Worker). */
+  CHANNEL_SECRET_KEY?: string;
+  /** Telegram (optional): bot username for deep links, and the secret Telegram sends with each webhook call. */
+  TELEGRAM_BOT_USERNAME?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
 }

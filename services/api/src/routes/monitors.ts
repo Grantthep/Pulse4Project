@@ -407,11 +407,12 @@ export function monitorRoutes() {
       path: '/orgs/{orgId}/monitors/{monitorId}/series',
       tags: ['Monitors'],
       summary: 'Bucketed response time and failures for charts',
-      description: '24h uses 15-minute buckets; 7d uses 1-hour buckets.',
+      description:
+        '24h uses 15-minute buckets and 7d 1-hour buckets from raw results; 30d uses hourly rollups.',
       security,
       request: {
         params: MonitorParams,
-        query: z.object({ range: z.enum(['24h', '7d']).default('24h') }),
+        query: z.object({ range: z.enum(['24h', '7d', '30d']).default('24h') }),
       },
       responses: {
         200: {
@@ -424,6 +425,19 @@ export function monitorRoutes() {
     async (c) => {
       const { monitorId } = c.req.valid('param');
       const { range } = c.req.valid('query');
+      if (range === '30d') {
+        const rows = await c.get('db').asUser(
+          c.get('user'),
+          (tx) => tx<SeriesPoint[]>`
+            select ${tx.unsafe(iso("date_trunc('day', h.hour)"))} as t, sum(h.checks)::int as checks, sum(h.failures)::int as failures,
+                   round(sum(h.sum_ms)::numeric / nullif(sum(h.ok_count), 0))::float8 as avg_ms, max(h.max_ms)::float8 as max_ms
+            from public.monitor_rollups_hourly h
+            join public.monitors m on m.id = h.monitor_id and m.org_id = ${c.get('orgId')}
+            where h.monitor_id = ${monitorId} and h.hour > now() - interval '30 days'
+            group by 1 order by 1`,
+        );
+        return c.json({ data: [...rows] }, 200);
+      }
       const bucket = range === '24h' ? '15 minutes' : '1 hour';
       const span = range === '24h' ? '24 hours' : '7 days';
       const rows = await c.get('db').asUser(
