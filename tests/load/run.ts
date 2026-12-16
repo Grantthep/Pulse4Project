@@ -181,7 +181,8 @@ async function main() {
         components: [{ monitor_id: first.monitor, display_name: 'Website' }],
       }),
     });
-    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from public.check_results`;
+    const [counted] = await sql<{ n: number }[]>`select count(*)::int as n from public.check_results`;
+    const n = counted!.n;
     console.log(JSON.stringify({ seeded: { users: USERS, check_results: n } }));
 
     // Per-user request counts stay under the 120/min read limit so results measure the stack.
