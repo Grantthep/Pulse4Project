@@ -70,7 +70,7 @@ Internal or private targets are **not** monitored from the cloud. A future "agen
 
 ## 4. Authentication and sessions
 
-- Supabase Auth: email + password (minimum 10 characters, leaked-password check if available on Free), GitHub OAuth (free). Google OAuth optional.
+- Supabase Auth: email + password (minimum 12 characters, no composition rules, per ASVS 5.0 V6.2; leaked-password check if available on Free), GitHub OAuth (free). Google OAuth optional.
 - Email confirmation required; invite-only beta uses one-time invite links (hash stored, 7-day expiry) so onboarding does not depend on the 2-emails-per-hour limit.
 - Access tokens short-lived (1 h default), refresh token rotation and reuse detection enabled.
 - API verifies JWTs locally with Supabase's JWKS (asymmetric signing keys), checks `aud`, `iss`, `exp`.

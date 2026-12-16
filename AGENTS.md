@@ -55,6 +55,8 @@ cloudpulse/
 | Lint + typecheck | `make check` |
 | Trigger dispatcher locally (Phase 2) | `curl "http://localhost:8788/cdn-cgi/local/scheduled?cron=*+*+*+*+*"` |
 | Start / stop Supabase | `make db-start` / `make db-stop` |
+| Local load test (never production) | `make load` |
+| Deploy | Actions → "Deploy to production" (Grant approves) |
 
 ## Code standards
 - TypeScript strict, no `any` without a comment explaining why; Zod at every boundary.

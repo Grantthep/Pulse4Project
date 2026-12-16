@@ -60,7 +60,7 @@ Acceptance: status page privacy test suite (no URL, header, error text, unselect
 Scope: marketing site (landing, features, interactive preview with labelled demo data, pricing, about, docs, FAQ, contact, legal drafts), SEO/OG/sitemap/robots, prerendering; optional local Ollama assistant with redaction; reporting (monthly uptime report per monitor, CSV export).
 Acceptance: Lighthouse scores recorded (not targeted blindly); axe accessibility checks pass in Playwright; AI redaction unit tests prove no headers/tokens/URLs/query strings in prompts; platform passes all tests with AI disabled.
 
-## Phase 7 — Production launch (needs Grant's approval)
+## Phase 7 — Production launch (prepared in PR 8; the deploy itself needs Grant's approval)
 Scope: security review against SECURITY.md and OWASP ASVS L1; dependency audit; local load test with k6 against `wrangler dev` (never production); deploy workflow with protected environment; production Cloudflare + Supabase setup without payment methods; screenshots; README; known limitations; beta onboarding of up to 20 users.
 Acceptance: all CI green; deploy performed only via approved workflow; 7 days of quota snapshots under budget before inviting more than 5 users.
 

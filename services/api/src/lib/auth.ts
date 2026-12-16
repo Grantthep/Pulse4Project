@@ -40,7 +40,12 @@ export function createSupabaseVerifier(opts: {
                 audience: 'authenticated',
                 algorithms: ['HS256'],
               })
-            : await jwtVerify(token, key, { issuer, audience: 'authenticated' });
+            : await jwtVerify(token, key, {
+                issuer,
+                audience: 'authenticated',
+                // Supabase asymmetric signing keys (security review F-2: pin algorithms).
+                algorithms: ['ES256', 'RS256'],
+              });
         payload = result.payload;
       } catch {
         throw new AppError('UNAUTHENTICATED', 'Invalid or expired access token.');

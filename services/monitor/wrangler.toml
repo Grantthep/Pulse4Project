@@ -28,3 +28,29 @@ LOG_LEVEL = "info"
 
 [observability]
 enabled = true
+
+# ---------------------------------------------------------------------------
+# Production. Deployed only by .github/workflows/deploy.yml (protected "production" environment).
+# APP_ORIGIN is passed with --var; the Hyperdrive id (a config that logs in as cloudpulse_worker)
+# is filled in from the MONITOR_HYPERDRIVE_ID variable. Secrets: `wrangler secret put --env production`.
+# ---------------------------------------------------------------------------
+[env.production]
+name = "cloudpulse-monitor"
+workers_dev = false
+
+[env.production.triggers]
+crons = ["* * * * *", "7 * * * *"]
+
+[env.production.vars]
+SHARD = "0"
+MAX_CHECKS = "12"
+NOTIFY_PER_RUN = "4"
+CONCURRENCY = "5"
+LOG_LEVEL = "info"
+
+[[env.production.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "MONITOR_HYPERDRIVE_ID_PLACEHOLDER"
+
+[env.production.observability]
+enabled = true

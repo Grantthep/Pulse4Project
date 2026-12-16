@@ -35,3 +35,38 @@ simple = { limit = 10, period = 60 }
 
 [observability]
 enabled = true
+
+# ---------------------------------------------------------------------------
+# Production. Deployed only by .github/workflows/deploy.yml (protected "production" environment,
+# approved by Grant). Vars that differ per deployment (SUPABASE_URL, ALLOWED_ORIGINS, APP_ORIGIN)
+# are passed with --var from GitHub Actions variables; the Hyperdrive id is filled in by the
+# workflow from the HYPERDRIVE_ID variable. Secrets are set once with `wrangler secret put --env production`.
+# ---------------------------------------------------------------------------
+[env.production]
+name = "cloudpulse-api"
+workers_dev = true
+
+[env.production.vars]
+LOG_LEVEL = "info"
+
+[[env.production.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "HYPERDRIVE_ID_PLACEHOLDER"
+
+[[env.production.ratelimits]]
+name = "RL_READ"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[env.production.ratelimits]]
+name = "RL_WRITE"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+[[env.production.ratelimits]]
+name = "RL_SENSITIVE"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[env.production.observability]
+enabled = true

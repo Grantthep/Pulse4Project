@@ -11,12 +11,11 @@ import { Input } from '../components/ui/input';
 import { supabase } from '../lib/supabase';
 
 const email = z.string().trim().email('Enter a valid email address');
+// Length, not composition rules (ASVS 5.0 V6.2; security review F-3). A passphrase is fine.
 const password = z
   .string()
-  .min(10, 'Use at least 10 characters')
-  .regex(/[a-z]/, 'Include a lowercase letter')
-  .regex(/[A-Z]/, 'Include an uppercase letter')
-  .regex(/\d/, 'Include a number');
+  .min(12, 'Use at least 12 characters')
+  .max(128, 'Use at most 128 characters');
 
 /** Maps Supabase Auth errors to plain messages. */
 function authMessage(message: string): string {

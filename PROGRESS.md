@@ -1,9 +1,9 @@
 # CloudPulse development progress
 
-Last updated: 2026-12-16 (Phase 6)
+Last updated: 2026-12-16 (Phase 7)
 
 ## Current phase
-**Phase 6 — Advanced features and public site: implemented, in review.** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
+**Phase 7 — Production launch preparation: implemented, in review. Not deployed: deploying needs Grant's accounts and approval (docs/LAUNCH_CHECKLIST.md).** Grant asked on 2026-12-10 for Phases 2–7 to be built back to back without waiting for per-phase review; each phase still gets its own PR.
 
 ## Phase status
 | Phase | Status | Notes |
@@ -15,7 +15,7 @@ Last updated: 2026-12-16 (Phase 6)
 | 4 Infrastructure monitoring | ✅ Built, ⏳ in review | See Phase 4 log |
 | 5 SaaS features | ✅ Built, ⏳ in review | See Phase 5 log |
 | 6 Advanced + public site | ✅ Built, ⏳ in review | See Phase 6 log |
-| 7 Production launch | Not started | Needs explicit deploy approval |
+| 7 Production launch | ✅ Prepared, ⏳ in review | Deploy itself waits for Grant (LAUNCH_CHECKLIST) |
 
 ## Phase 0 log
 - Inspected environment: no existing CloudPulse repository; created a new monorepo with planning docs only.
@@ -124,8 +124,19 @@ Last updated: 2026-12-16 (Phase 6)
   Real numbers on Cloudflare Pages will differ; re-run after deploy.
 - Web build: main bundle 804 kB (238 kB gzip); signed-in pages split into lazy chunks (about 130 kB in total).
 
+## Phase 7 log
+- Security review against OWASP ASVS 5.0 Level 1 (`docs/SECURITY_REVIEW.md`). Fixed: F-1 per-IP rate limit before API key lookups, F-2 pinned JWT algorithms, F-3 password policy 12+ characters without composition rules (web form and `config.jsonc`; the production project must match). `pnpm audit`: no known vulnerabilities.
+- Deploy workflow `.github/workflows/deploy.yml`: manual only, `main` only, typed confirmation, protected `production` environment, configuration check, migrations (`supabase db push`), API and monitor Workers (`wrangler deploy --env production`), Pages, smoke check. Production sections added to both `wrangler.toml` files (dry-run builds checked locally; nothing deployed).
+- Local-only load test `tests/load` with a host guard and its unit test; results in `docs/LOAD_TEST.md`.
+- README rewritten; `docs/LAUNCH_CHECKLIST.md` lists every manual step for Grant.
+
+### Phase 7 test results (run locally on 2026-12-16)
+- API: 2 new tests (59 total) for F-1 and F-2. Load guard: 2 node tests.
+- Load test (local workerd + Postgres, 20 users, 10 clients): healthz p95 67 ms; monitors list p95 109 ms; 7-day series p95 127 ms; public status page p95 75 ms; no errors. Table in `docs/LOAD_TEST.md`.
+- `wrangler deploy --dry-run --env production` for both Workers: bindings resolve (Hyperdrive id placeholders are filled by the workflow).
+
 ## Next
-Phase 7 — security review, deploy workflow with a protected environment, local-only load tests, README, final checklist for Grant.
+Grant's launch checklist (`docs/LAUNCH_CHECKLIST.md`), then 7 days of quota snapshots before inviting more than 5 users.
 
 ## Known limitations (by design, current plan)
 - Domain re-verification (daily) is not built yet; a domain stays verified until removed.
@@ -142,7 +153,7 @@ Phase 7 — security review, deploy workflow with a protected environment, local
 - No provider-managed backups on Supabase Free; we rely on our own encrypted nightly dumps.
 
 ## Unfinished features
-Everything in Phase 7. Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
+Deployment itself (waits for Grant). Agent network rates on Windows. Custom request headers on monitors. Latency alert rules. Org API keys (Phase 5), Google OAuth (optional).
 
 ## Measured numbers
 - Agent (Linux amd64, Go 1.24, idle host, 2026-12-17): RSS 7.3 MB steady; CPU time under 10 ms in the first minute (below `/proc` tick resolution); binary 9.0 MB (Linux), 9.3 MB (Windows). Windows resource use still needs a Windows machine.
