@@ -1,3 +1,4 @@
+import { ServerDetailPage, ServersPage } from './pages/app/servers';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './lib/auth';
@@ -34,6 +35,8 @@ export const routes = [
   { path: '/app/orgs/:orgId/monitors', element: authed(<MonitorsPage />) },
   { path: '/app/orgs/:orgId/monitors/new', element: authed(<NewMonitorPage />) },
   { path: '/app/orgs/:orgId/monitors/:monitorId', element: authed(<MonitorDetailPage />) },
+  { path: '/app/orgs/:orgId/servers', element: authed(<ServersPage />) },
+  { path: '/app/orgs/:orgId/servers/:agentId', element: authed(<ServerDetailPage />) },
   { path: '/app/orgs/:orgId/domains', element: authed(<DomainsPage />) },
   { path: '/app/orgs/:orgId/incidents', element: authed(<IncidentsPage />) },
   { path: '/app/orgs/:orgId/incidents/:incidentId', element: authed(<IncidentDetailPage />) },

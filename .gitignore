@@ -11,3 +11,4 @@ supabase/.temp/
 .dev.vars
 test-results/
 playwright-report/
+*.tsbuildinfo

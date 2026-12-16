@@ -161,17 +161,19 @@ Deferred: latency, CPU, memory, disk and agent-offline alert rules (Phase 4 with
 
 | Method | Path | Role / Auth | Description |
 |---|---|---|---|
-| GET | `/v1/orgs/{orgId}/agents` | viewer | List with last seen and latest sample. |
-| POST | `/v1/orgs/{orgId}/agents` | admin | Register → token shown once. |
-| POST | `/v1/orgs/{orgId}/agents/{id}/revoke` | admin | Revoke token. |
-| DELETE | `/v1/orgs/{orgId}/agents/{id}` | admin | Delete agent and metrics. |
-| GET | `/v1/orgs/{orgId}/agents/{id}/metrics` | viewer | Raw ≤ 7 days or hourly ≤ 30 days. |
-| POST | `/v1/agent/metrics` | Agent token | Batch ingest. |
+| GET | `/v1/orgs/{orgId}/agents` | viewer | List with status (`online`, `offline`, `never_seen`, `revoked`), last sample, open incident count. |
+| POST | `/v1/orgs/{orgId}/agents` | admin | `{ "name" }` → `201 { "agent", "token" }`. The token is shown once; only its SHA-256 is stored. `409 LIMIT_AGENTS` past the plan limit (beta: 1). |
+| GET | `/v1/orgs/{orgId}/agents/{id}` | viewer | One agent. |
+| PATCH | `/v1/orgs/{orgId}/agents/{id}` | admin | `name`, `cpu_alert_pct`, `mem_alert_pct`, `disk_alert_pct` (10–100 or null = off), `offline_after_s` (600–86400 or null). |
+| POST | `/v1/orgs/{orgId}/agents/{id}/revoke` | admin | `204`. Ingest answers `403` from then on; open agent incidents resolve. |
+| DELETE | `/v1/orgs/{orgId}/agents/{id}` | admin | `204`. Deletes metrics; incidents stay (resolved). |
+| GET | `/v1/orgs/{orgId}/agents/{id}/metrics?range=24h\|7d\|30d` | viewer | Buckets of `{ t, cpu_avg, cpu_max, mem_avg, disk_max, net_rx_avg, net_tx_avg }`: 15 min (24h) and 1 h (7d) from raw samples, 1 day (30d) from hourly rollups. |
+| POST | `/agent/metrics` | `Authorization: Agent cpa_<prefix>_<secret>` | Batch ingest (outside `/v1`, no user session). |
 
-Agent batch:
+Agent batch (≤ 30 samples, body ≤ 64 KB, samples older than 24 h or more than 5 min in the future are ignored):
 ```json
 {
-  "agent": { "version": "0.1.0", "hostname": "web-01", "os": "linux", "platform": "ubuntu 24.04", "arch": "amd64",
+  "agent": { "version": "0.4.0", "hostname": "web-01", "os": "linux", "platform": "Ubuntu 24.04", "arch": "amd64",
              "health": { "buffered": 0, "dropped": 0, "last_error": null } },
   "samples": [
     { "ts": "2026-12-10T09:00:00Z", "cpu_pct": 12.5, "mem_pct": 41.2, "mem_used_bytes": 1717986918,
@@ -179,7 +181,15 @@ Agent batch:
   ]
 }
 ```
-Response `202 { "accepted": 5, "duplicates": 0, "next_upload_after_s": 300 }`. The server can raise `next_upload_after_s` in degraded mode.
+Responses:
+
+| Status | Meaning | Agent action |
+|---|---|---|
+| `202 { "accepted", "duplicates", "next_upload_after_s" }` | Stored; replays count as duplicates. | Next upload after the given delay. |
+| `401 UNAUTHENTICATED` | Unknown token (same answer for an unknown prefix and a wrong secret). | Stop. |
+| `403 FORBIDDEN` | Token revoked. | Stop. |
+| `422 VALIDATION` | Batch too large or values out of range. | Drop the batch. |
+| `429 RATE_LIMITED` + `Retry-After` | More than one upload per ~minute per agent, or per-IP limit. | Wait. |
 
 ## 10. Status pages and maintenance
 

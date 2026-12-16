@@ -98,6 +98,32 @@ jobs:
       - run: pnpm --filter @cloudpulse/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @cloudpulse/e2e e2e
 
+  agent:
+    name: Go agent (vet, test, cross-build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # Newest patched toolchain; go.mod only sets the minimum (1.24).
+          go-version: stable
+          cache-dependency-path: services/agent/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: GOOS=windows go vet ./...
+      - run: go test -race ./...
+      - name: Cross-build (linux/windows, amd64/arm64)
+        run: |
+          for t in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -trimpath -o /dev/null ./cmd/cloudpulse-agent
+          done
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

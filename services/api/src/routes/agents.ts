@@ -351,10 +351,16 @@ export function agentIngestRoutes(deps: AppDeps) {
       }
       const m = /^Agent\s+(\S+)$/.exec(c.req.header('authorization') ?? '');
       const parts = m?.[1] ? AGENT_TOKEN_RE.exec(m[1]) : null;
-      if (!parts) throw new AppError('UNAUTHENTICATED', 'Send the agent token as "Authorization: Agent cpa_…".');
+      if (!parts)
+        throw new AppError(
+          'UNAUTHENTICATED',
+          'Send the agent token as "Authorization: Agent cpa_…".',
+        );
       const batch = c.req.valid('json');
       const [row] = await c.get('db').asAnon(
-        (tx) => tx<{ status: string; accepted: number; duplicates: number; next_upload_after_s: number }[]>`
+        (tx) => tx<
+          { status: string; accepted: number; duplicates: number; next_upload_after_s: number }[]
+        >`
           select * from app.ingest_agent_metrics(${parts[1]!}, ${parts[2]!}, ${tx.json(batch)})`,
       );
       switch (row?.status) {

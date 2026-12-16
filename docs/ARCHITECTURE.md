@@ -166,7 +166,7 @@ Each invocation inserts a `worker_runs` row: cron, shard, started/finished, clai
 
 ## 7. Server agent ingest
 
-`POST /v1/agent/metrics` with `Authorization: Agent cpa_<prefix>_<secret>`. The API looks up the prefix, compares SHA-256 of the secret in constant time, rejects revoked tokens, validates the batch (≤ 30 samples, timestamps within ±24 h, values in range) and inserts with one statement `on conflict (agent_id, ts) do nothing`. Threshold rules (CPU, memory, disk) are evaluated in the hourly cron and on ingest for the latest sample only, then go through the same outbox.
+`POST /agent/metrics` (outside `/v1`) with `Authorization: Agent cpa_<prefix>_<secret>`. The API checks the token shape, validates the batch with zod (≤ 30 samples, 64 KB body) and calls `app.ingest_agent_metrics` as `anon`. That function locks the agent row by prefix, compares the SHA-256 of the secret, refuses revoked tokens and uploads closer than 50 s, inserts samples `on conflict (agent_id, ts) do nothing`, records host info and health, resolves an open offline incident, and evaluates CPU/memory (10-minute average, at least 2 samples) and disk (latest) thresholds, all in one transaction. Incidents use the same outbox as monitor incidents. The monitor Worker calls `worker.check_agents_offline()` once per minute (shard 0) and `worker.run_agent_maintenance()` hourly (rollups, 7-day raw and 30-day hourly retention). Agent and API code are in `services/agent` and `services/api/src/routes/agents.ts`; see AGENT.md.
 
 ## 8. Data lifecycle
 
@@ -218,3 +218,7 @@ Interfaces that keep the door open: `Db` (Hyperdrive/direct/any Postgres), `Chec
 | 020 | Notifications are sent from the dispatcher cron (≤ 4 per minute), not a separate trigger | A third cron | Keeps a trigger in reserve; budget still under 50 subrequests (FREE_TIER_BUDGET.md §5.1). |
 | 021 | Backups are data-only dumps encrypted with age to an offline key; schema always comes from migrations | Full dumps, Supabase paid backups | $0, restorable into a fresh project, and GitHub never holds readable data. Drill documented in BACKUP_RESTORE.md. |
 | 022 | End-to-end tests use a small fake Supabase Auth server and drive the real monitor code with fake outbound fetch | Full Supabase CLI stack in CI, real network checks | Runs anywhere Postgres runs, no external traffic, still exercises the real web app, API (workerd), migrations and worker functions. |
+| 023 | Agent thresholds are evaluated inside the ingest transaction, offline detection in the per-minute cron | A separate rules job | Alerts arrive with the upload that caused them; no extra cron trigger; one DB call per upload. |
+| 024 | Agent tokens are `cpa_<8-char prefix>_<43-char secret>`, looked up by prefix and verified by SHA-256 | bcrypt/argon2, JWTs | Lookup is an index hit; the secret has 256 bits of entropy so a fast hash is enough; prefix shows in the UI to tell tokens apart. |
+| 025 | Agent server alerts go only to channels that cover all monitors | A separate agent channel filter | No schema change; monitor-scoped channels keep their meaning. Revisit if users ask for per-agent routing. |
+| 026 | Agent binaries are unsigned; integrity via SHA-256 checksums in each GitHub Release | Code signing certificates | $0. Windows SmartScreen will warn on first run; documented in AGENT.md. |

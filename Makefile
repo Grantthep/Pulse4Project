@@ -1,5 +1,5 @@
 # CloudPulse developer commands. See docs/SETUP.md.
-.PHONY: install dev dev-api dev-monitor dev-web e2e db-start db-stop db-reset test test-db test-unit check build
+.PHONY: install dev dev-api dev-monitor dev-web e2e db-start db-stop db-reset test test-db test-unit test-agent agent check build
 
 TEST_DB_URL ?= postgres://postgres:postgres@localhost:5433/postgres
 
@@ -42,7 +42,14 @@ test-unit:
 	TEST_DATABASE_ADMIN_URL=$(TEST_DB_URL) pnpm --filter @cloudpulse/api test
 	TEST_DATABASE_ADMIN_URL=$(TEST_DB_URL) pnpm --filter @cloudpulse/monitor test
 
-test: test-db test-unit
+test-agent:
+	cd services/agent && gofmt -l . && go vet ./... && go test ./...
+
+# Builds the agent for this machine into ./dist (releases use .github/workflows/agent-release.yml).
+agent:
+	cd services/agent && go build -trimpath -o ../../dist/cloudpulse-agent ./cmd/cloudpulse-agent
+
+test: test-db test-unit test-agent
 
 check:
 	pnpm format:check

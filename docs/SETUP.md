@@ -88,11 +88,18 @@ Sign up at http://localhost:5173/sign-up, confirm through Mailpit, create an org
 |---|---|---|
 | `make test-db` | pgTAP suite (RLS coverage, tenant isolation, roles, invitations, limits) | Docker |
 | `make test-unit` | shared + web unit tests, API integration tests against a throwaway database | Docker, Node |
+| `make test-agent` | Go agent: gofmt, vet, tests | Go 1.24+ |
 | `make check` | Prettier, ESLint, TypeScript | Node |
 | `cd packages/db && npx supabase test db` | same pgTAP files against the Supabase CLI database | Supabase running |
 
 Without Docker, point the scripts at any Postgres 16 server that has pgTAP installed:
 `DATABASE_ADMIN_URL=postgres://... scripts/test-db.sh` and `TEST_DATABASE_ADMIN_URL=postgres://... pnpm --filter @cloudpulse/api test`.
+
+## Server agent (optional locally)
+
+Register a server in the web app (Servers), then run the agent against your local API:
+`CLOUDPULSE_TOKEN=cpa_… go run ./services/agent/cmd/cloudpulse-agent run -url http://localhost:8787 -allow-http -debug`.
+It uploads every 5 minutes; stop it with Ctrl+C to force an upload. `go run ./services/agent/cmd/cloudpulse-agent once` prints one sample. Install guide: docs/AGENT.md.
 
 ## Production
 
