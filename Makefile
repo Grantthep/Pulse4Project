@@ -1,0 +1,48 @@
+# CloudPulse developer commands. See docs/SETUP.md.
+.PHONY: install dev dev-api dev-web db-start db-stop db-reset test test-db test-unit check build
+
+TEST_DB_URL ?= postgres://postgres:postgres@localhost:5433/postgres
+
+install:
+	pnpm install
+
+db-start:
+	cd packages/db && npx supabase start
+
+db-stop:
+	cd packages/db && npx supabase stop
+
+db-reset:
+	cd packages/db && npx supabase db reset
+
+dev-api:
+	pnpm --filter @cloudpulse/api dev
+
+dev-web:
+	pnpm --filter @cloudpulse/web dev
+
+# Runs API and web together (database must already be running: make db-start).
+dev:
+	pnpm --parallel --filter @cloudpulse/api --filter @cloudpulse/web dev
+
+# pgTAP runs inside the test-db container, so only Docker is needed on the host.
+test-db:
+	docker compose up -d --build --wait test-db
+	docker compose exec -T -e DATABASE_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres test-db bash /repo/scripts/test-db.sh
+
+test-unit:
+	pnpm --filter @cloudpulse/shared test
+	pnpm --filter @cloudpulse/web test
+	docker compose up -d --wait test-db
+	TEST_DATABASE_ADMIN_URL=$(TEST_DB_URL) pnpm --filter @cloudpulse/api test
+
+test: test-db test-unit
+
+check:
+	pnpm format:check
+	pnpm lint
+	pnpm typecheck
+
+build:
+	pnpm --filter @cloudpulse/web build
+	pnpm --filter @cloudpulse/api build

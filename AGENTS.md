@@ -45,15 +45,16 @@ cloudpulse/
 └── README.md
 ```
 
-## Commands (to be created in Phase 1)
+## Commands
 | Task | Command |
 |---|---|
 | Start everything locally | `make dev` |
 | Unit + integration tests | `make test` |
 | Database tests | `make test-db` |
-| E2E | `make e2e` |
+| E2E (Phase 3) | `make e2e` |
 | Lint + typecheck | `make check` |
-| Trigger dispatcher locally | `curl "http://localhost:8788/cdn-cgi/local/scheduled?cron=*+*+*+*+*"` |
+| Trigger dispatcher locally (Phase 2) | `curl "http://localhost:8788/cdn-cgi/local/scheduled?cron=*+*+*+*+*"` |
+| Start / stop Supabase | `make db-start` / `make db-stop` |
 
 ## Code standards
 - TypeScript strict, no `any` without a comment explaining why; Zod at every boundary.
@@ -63,3 +64,4 @@ cloudpulse/
 - UTC everywhere in storage and APIs.
 - Go: `gofmt`, `go vet`, `govulncheck`, context cancellation on every I/O path.
 - Commits: conventional style (`feat:`, `fix:`, `docs:`, `test:`, `chore:`); one concern per PR.
+- Commits are authored as the repository owner (Grantthep). Do not add AI co-author or session trailers.
