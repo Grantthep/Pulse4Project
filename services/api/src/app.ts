@@ -22,6 +22,7 @@ import { heartbeatRoutes } from './routes/heartbeat';
 import { incidentRoutes } from './routes/incidents';
 import { channelRoutes } from './routes/channels';
 import { telegramRoutes } from './routes/telegram';
+import { agentIngestRoutes, agentRoutes } from './routes/agents';
 
 export interface AppDeps {
   /** Returns a Db for this request and a function to release it after the response. */
@@ -149,6 +150,7 @@ export function createApp(deps: AppDeps): App {
   app.route('/', systemRoutes());
   app.route('/', heartbeatRoutes(deps));
   app.route('/', telegramRoutes(deps));
+  app.route('/', agentIngestRoutes(deps));
   app.route('/v1', meRoutes());
   app.route('/v1', orgRoutes());
   app.route('/v1', memberRoutes());
@@ -159,6 +161,7 @@ export function createApp(deps: AppDeps): App {
   app.route('/v1', dashboardRoutes());
   app.route('/v1', incidentRoutes());
   app.route('/v1', channelRoutes());
+  app.route('/v1', agentRoutes());
 
   app.doc31('/v1/openapi.json', {
     openapi: '3.1.0',
@@ -172,6 +175,12 @@ export function createApp(deps: AppDeps): App {
     type: 'http',
     scheme: 'bearer',
     bearerFormat: 'Supabase access token (JWT)',
+  });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'agent', {
+    type: 'apiKey',
+    in: 'header',
+    name: 'Authorization',
+    description: 'Agent cpa_<prefix>_<secret>',
   });
 
   app.notFound((c) => {

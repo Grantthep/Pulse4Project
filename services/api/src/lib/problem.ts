@@ -15,6 +15,7 @@ const STATUS: Record<ErrorCode, number> = {
   DOMAIN_TAKEN: 409,
   URL_POLICY: 422,
   LIMIT_MONITORS: 409,
+  LIMIT_AGENTS: 409,
   GLOBAL_CAPACITY: 503,
   INTERNAL: 500,
 };
@@ -34,6 +35,7 @@ const TITLES: Record<ErrorCode, string> = {
   DOMAIN_TAKEN: 'Domain already added',
   URL_POLICY: 'URL not allowed',
   LIMIT_MONITORS: 'Monitor limit reached',
+  LIMIT_AGENTS: 'Agent limit reached',
   GLOBAL_CAPACITY: 'Beta capacity reached',
   INTERNAL: 'Something went wrong',
 };
@@ -91,6 +93,9 @@ export function fromDbError(e: unknown): AppError | null {
   }
   if (pg.code === '23505' && constraint === 'monitors_org_id_name_key') {
     return new AppError('CONFLICT', 'A monitor with this name already exists.');
+  }
+  if (pg.code === '23505' && constraint === 'agents_org_id_name_key') {
+    return new AppError('CONFLICT', 'An agent with this name already exists.');
   }
   if (pg.code === '23505') return new AppError('CONFLICT');
   if (pg.code === '23514' || pg.code === '22P02') return new AppError('VALIDATION');

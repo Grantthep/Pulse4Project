@@ -212,6 +212,7 @@ describe('dispatch against Postgres', () => {
       claimDeliveries: () => Promise.resolve([]),
       completeDeliveries: () => Promise.resolve(0),
       runMaintenance: () => Promise.resolve({}),
+      checkAgentsOffline: () => Promise.resolve(0),
       close: () => Promise.resolve(),
     };
     const run = await dispatch(broken, {

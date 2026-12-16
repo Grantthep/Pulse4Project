@@ -156,5 +156,10 @@ describe('sign-up to alert, through the real worker functions', () => {
     const out = await db.runMaintenance();
     expect(out).toHaveProperty('db_bytes');
     expect(out).toHaveProperty('rollup_rows');
+    expect(out).toHaveProperty('agent_rollup_rows');
+  });
+
+  it('agent offline check runs as the worker role', async () => {
+    expect(await db.checkAgentsOffline()).toBe(0);
   });
 });
