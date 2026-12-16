@@ -8,7 +8,7 @@ import type { TokenVerifier } from './lib/auth';
 import type { RateLimiter } from './lib/ratelimit';
 import { createLogger, type Logger } from './lib/logger';
 import { AppError, fromDbError, toProblem } from './lib/problem';
-import type { Role } from '@cloudpulse/shared';
+import { hasRole, type Role } from '@cloudpulse/shared';
 import { systemRoutes } from './routes/system';
 import { meRoutes } from './routes/me';
 import { orgRoutes } from './routes/orgs';
@@ -23,6 +23,10 @@ import { incidentRoutes } from './routes/incidents';
 import { channelRoutes } from './routes/channels';
 import { telegramRoutes } from './routes/telegram';
 import { agentIngestRoutes, agentRoutes } from './routes/agents';
+import { publicStatusRoutes, statusPageRoutes } from './routes/status-pages';
+import { maintenanceRoutes } from './routes/maintenance';
+import { apiKeyRoutes } from './routes/api-keys';
+import { usageRoutes } from './routes/usage';
 
 export interface AppDeps {
   /** Returns a Db for this request and a function to release it after the response. */
@@ -42,6 +46,8 @@ export interface Vars {
   orgId: string;
   orgRole: Role;
   outbound: typeof fetch;
+  /** Set when the request authenticated with an org API key instead of a user session. */
+  apiKey?: { orgId: string; scopes: string[] };
 }
 
 export type AppEnv = { Bindings: Env; Variables: Vars };
@@ -117,13 +123,44 @@ export function createApp(deps: AppDeps): App {
     await next();
   });
 
-  // Authentication for everything under /v1 except the public OpenAPI document.
+  // Authentication for everything under /v1 except public endpoints. Two schemes:
+  // `Bearer <Supabase access token>` and `ApiKey cpk_<prefix>_<secret>` (org API keys, Phase 5).
   app.use('/v1/*', async (c, next) => {
-    if (c.req.method === 'OPTIONS' || c.req.path === '/v1/openapi.json') return next();
+    if (c.req.method === 'OPTIONS' || isPublicPath(c.req.path)) return next();
     const header = c.req.header('authorization') ?? '';
+    const key = /^ApiKey\s+cpk_([a-z0-9]{8})_([A-Za-z0-9_-]{43})$/.exec(header);
+    if (key) {
+      const [row] = await c.get('db').asAnon(
+        (tx) => tx<{ org_id: string; user_id: string; email: string; scopes: string[] }[]>`
+          select org_id, user_id, email, scopes from app.authenticate_api_key(${key[1]!}, ${key[2]!})`,
+      );
+      if (!row) throw new AppError('UNAUTHENTICATED', 'Invalid, expired or revoked API key.');
+      const scoped = `/v1/orgs/${row.org_id}`;
+      if (c.req.path !== scoped && !c.req.path.startsWith(`${scoped}/`)) {
+        throw new AppError(
+          'FORBIDDEN',
+          "An API key only works on its own organization's endpoints.",
+        );
+      }
+      if (c.req.method !== 'GET' && !row.scopes.includes('write')) {
+        throw new AppError('FORBIDDEN', 'This API key is read-only.');
+      }
+      c.set('apiKey', { orgId: row.org_id, scopes: row.scopes });
+      c.set('user', {
+        sub: row.user_id,
+        email: row.email,
+        role: 'authenticated',
+        // The database caps the role with this claim as well (private.require_role).
+        cp_max_role: row.scopes.includes('write') ? 'member' : 'viewer',
+      });
+      return next();
+    }
     const match = /^Bearer\s+([A-Za-z0-9._-]+)$/.exec(header);
     if (!match?.[1])
-      throw new AppError('UNAUTHENTICATED', 'Send a Supabase access token as a Bearer token.');
+      throw new AppError(
+        'UNAUTHENTICATED',
+        'Send a Supabase access token as a Bearer token, or an org API key as "ApiKey cpk_…".',
+      );
     c.set('user', await deps.getVerifier(c.env).verify(match[1]));
     await next();
   });
@@ -162,6 +199,11 @@ export function createApp(deps: AppDeps): App {
   app.route('/v1', incidentRoutes());
   app.route('/v1', channelRoutes());
   app.route('/v1', agentRoutes());
+  app.route('/v1', statusPageRoutes());
+  app.route('/v1', maintenanceRoutes());
+  app.route('/v1', apiKeyRoutes());
+  app.route('/v1', usageRoutes());
+  app.route('/v1', publicStatusRoutes());
 
   app.doc31('/v1/openapi.json', {
     openapi: '3.1.0',
@@ -175,6 +217,12 @@ export function createApp(deps: AppDeps): App {
     type: 'http',
     scheme: 'bearer',
     bearerFormat: 'Supabase access token (JWT)',
+  });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
+    type: 'apiKey',
+    in: 'header',
+    name: 'Authorization',
+    description: 'ApiKey cpk_<prefix>_<secret> (org API key, scopes read/write)',
   });
   app.openAPIRegistry.registerComponent('securitySchemes', 'agent', {
     type: 'apiKey',
@@ -211,6 +259,11 @@ export function createApp(deps: AppDeps): App {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Endpoints under /v1 that need no authentication. */
+function isPublicPath(path: string): boolean {
+  return path === '/v1/openapi.json' || path === '/v1/plans' || path.startsWith('/v1/public/');
+}
+
 const orgContext = createMiddleware<AppEnv>(async (c, next) => {
   const orgId = c.req.param('orgId');
   if (!orgId || !UUID.test(orgId)) throw new AppError('NOT_FOUND', 'Organization not found.');
@@ -223,6 +276,19 @@ const orgContext = createMiddleware<AppEnv>(async (c, next) => {
   );
   if (!rows[0]) throw new AppError('NOT_FOUND', 'Organization not found.');
   c.set('orgId', orgId);
-  c.set('orgRole', rows[0].role);
+  // API keys never act above their scope: read → viewer, write → at most member. Admin-only
+  // routes (keys, members, channels, status pages, agents) are therefore closed to API keys.
+  const apiKey = c.get('apiKey');
+  const role = rows[0].role;
+  c.set(
+    'orgRole',
+    !apiKey
+      ? role
+      : apiKey.scopes.includes('write')
+        ? hasRole(role, 'member')
+          ? 'member'
+          : role
+        : 'viewer',
+  );
   await next();
 });

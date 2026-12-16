@@ -1,5 +1,9 @@
 import type {
   Agent,
+  ApiKey,
+  MaintenanceWindow,
+  StatusPage,
+  Usage,
   AgentMetricPoint,
   CheckResult,
   DashboardSummary,
@@ -233,4 +237,34 @@ export const useAgentMetrics = (org: string, id: string, range: '24h' | '7d' | '
     queryFn: () =>
       api<{ data: AgentMetricPoint[] }>(`/v1/orgs/${org}/agents/${id}/metrics?range=${range}`),
     ...LIVE,
+  });
+
+// ---- Status pages, maintenance, API keys, usage (Phase 5) ----
+export const saasKeys = {
+  pages: (org: string) => ['org', org, 'status-pages'] as const,
+  maintenance: (org: string) => ['org', org, 'maintenance'] as const,
+  apiKeys: (org: string) => ['org', org, 'api-keys'] as const,
+  usage: (org: string) => ['org', org, 'usage'] as const,
+};
+export const useStatusPages = (org: string) =>
+  useQuery({
+    queryKey: saasKeys.pages(org),
+    queryFn: () => api<{ data: StatusPage[] }>(`/v1/orgs/${org}/status-pages`),
+  });
+export const useMaintenance = (org: string) =>
+  useQuery({
+    queryKey: saasKeys.maintenance(org),
+    queryFn: () => api<{ data: MaintenanceWindow[] }>(`/v1/orgs/${org}/maintenance`),
+    ...LIVE,
+  });
+export const useApiKeys = (org: string, enabled: boolean) =>
+  useQuery({
+    queryKey: saasKeys.apiKeys(org),
+    queryFn: () => api<{ data: ApiKey[] }>(`/v1/orgs/${org}/api-keys`),
+    enabled,
+  });
+export const useUsage = (org: string) =>
+  useQuery({
+    queryKey: saasKeys.usage(org),
+    queryFn: () => api<Usage>(`/v1/orgs/${org}/usage`),
   });

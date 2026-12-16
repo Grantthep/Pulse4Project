@@ -222,3 +222,9 @@ Interfaces that keep the door open: `Db` (Hyperdrive/direct/any Postgres), `Chec
 | 024 | Agent tokens are `cpa_<8-char prefix>_<43-char secret>`, looked up by prefix and verified by SHA-256 | bcrypt/argon2, JWTs | Lookup is an index hit; the secret has 256 bits of entropy so a fast hash is enough; prefix shows in the UI to tell tokens apart. |
 | 025 | Agent server alerts go only to channels that cover all monitors | A separate agent channel filter | No schema change; monitor-scoped channels keep their meaning. Revisit if users ask for per-agent routing. |
 | 026 | Agent binaries are unsigned; integrity via SHA-256 checksums in each GitHub Release | Code signing certificates | $0. Windows SmartScreen will warn on first run; documented in AGENT.md. |
+| 027 | Status page payloads are built by one `SECURITY DEFINER` function that whitelists fields, not by filtering a richer query in the API | API-side redaction | One place to audit; the API never holds private fields for public requests; tested at three layers. |
+| 028 | Public incident titles are generated from the component's display name | Show the internal title | Internal titles contain monitor names; generated titles cannot leak them. |
+| 029 | Maintenance suppresses automatic incidents (and so alerts) but not checks or state | Pause monitors during maintenance | History stays complete and the page can still show real state after the window. |
+| 030 | Org API keys act as their creator, capped at viewer/member by scope, enforced in the API and again in `private.require_role` via a `cp_max_role` claim | Service accounts with their own membership rows | No new principal type; RLS keeps working unchanged; a missed API check cannot escalate. |
+| 031 | Billing provider is an interface with a single `none` implementation; plans are data | A Stripe integration behind a flag | $0 rule: nothing that could charge exists in the code. |
+
