@@ -150,8 +150,9 @@ export function SignUpPage() {
     return (
       <AuthLayout title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}.`}>
         <p className="text-sm text-muted">
-          CloudPulse is in a free beta and can send only a few emails per hour, so the link may take
-          a while to arrive. You can close this tab; the link signs you in.
+          It can take a few minutes to arrive, so check your spam folder too. Open the link in this
+          same browser to be signed in straight away. If you open it on another device, it confirms
+          your email and you then sign in with your password.
         </p>
       </AuthLayout>
     );
@@ -181,7 +182,7 @@ export function SignUpPage() {
         <Field
           label="Password"
           error={form.formState.errors.password?.message}
-          hint="At least 12 characters. A passphrase works well."
+          hint={PASSWORD_HINT}
         >
           <Input type="password" autoComplete="new-password" {...form.register('password')} />
         </Field>
@@ -193,6 +194,9 @@ export function SignUpPage() {
     </AuthLayout>
   );
 }
+
+const PASSWORD_HINT =
+  'At least 12 characters, with a lowercase letter, a capital letter, a number and a symbol.';
 
 export function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
@@ -217,8 +221,8 @@ export function ForgotPasswordPage() {
     >
       {sent ? (
         <p className="text-sm text-muted" role="status">
-          If an account exists for that address, a reset link is on its way. Free-tier email is
-          limited, so it can take up to an hour.
+          If an account exists for that address, a reset link is on its way. Check your spam folder
+          too, and open the link in this same browser.
         </p>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -252,7 +256,11 @@ export function ResetPasswordPage() {
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <FormError message={error} />
-        <Field label="New password" error={form.formState.errors.password?.message}>
+        <Field
+          label="New password"
+          error={form.formState.errors.password?.message}
+          hint={PASSWORD_HINT}
+        >
           <Input type="password" autoComplete="new-password" {...form.register('password')} />
         </Field>
         <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
