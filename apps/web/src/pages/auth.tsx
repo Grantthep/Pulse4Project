@@ -8,6 +8,7 @@ import { safeNext } from '../components/RequireAuth';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { LINK_PROBLEM_TEXT, linkProblem } from '../lib/auth-link';
 import { supabase } from '../lib/supabase';
 
 const email = z.string().trim().email('Enter a valid email address');
@@ -17,13 +18,19 @@ const password = z
   .min(12, 'Use at least 12 characters')
   .max(128, 'Use at most 128 characters');
 
+// The production Supabase project also asks for these characters and rejects passwords without them.
+const PASSWORD_HINT =
+  'At least 12 characters, with a lowercase letter, a capital letter, a number and a symbol.';
+
 /** Maps Supabase Auth errors to plain messages. */
 function authMessage(message: string): string {
   if (/BETA_FULL|Database error saving new user/i.test(message))
     return 'The beta is full right now. Ask for an invitation.';
   if (/Invalid login credentials/i.test(message)) return 'Email or password is incorrect.';
   if (/Email not confirmed/i.test(message))
-    return 'Confirm your email first. Check your inbox for the link.';
+    return 'Confirm your email first. Check your inbox and spam folder for the link.';
+  if (/Password should (be at least|contain)/i.test(message))
+    return `Use a stronger password. ${PASSWORD_HINT}`;
   if (/rate limit/i.test(message))
     return 'Too many emails were sent recently. Try again in an hour.';
   return message;
@@ -74,6 +81,7 @@ export function SignInPage() {
   const next = safeNext(params.get('next'));
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [problem] = useState(linkProblem);
   const form = useForm({
     resolver: zodResolver(z.object({ email, password: z.string().min(1, 'Enter your password') })),
   });
@@ -99,6 +107,11 @@ export function SignInPage() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        {problem && !error && (
+          <p role="status" className="rounded-md border border-border px-3 py-2 text-sm text-fg">
+            {LINK_PROBLEM_TEXT[problem]}
+          </p>
+        )}
         <FormError message={error} />
         <Field label="Email" error={form.formState.errors.email?.message}>
           <Input type="email" autoComplete="email" {...form.register('email')} />
@@ -150,9 +163,8 @@ export function SignUpPage() {
     return (
       <AuthLayout title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}.`}>
         <p className="text-sm text-muted">
-          It can take a few minutes to arrive, so check your spam folder too. Open the link in this
-          same browser to be signed in straight away. If you open it on another device, it confirms
-          your email and you then sign in with your password.
+          It can take a few minutes. Check your spam folder too. Open the link in this same browser;
+          on another device, you will need to sign in afterwards.
         </p>
       </AuthLayout>
     );
@@ -194,9 +206,6 @@ export function SignUpPage() {
     </AuthLayout>
   );
 }
-
-const PASSWORD_HINT =
-  'At least 12 characters, with a lowercase letter, a capital letter, a number and a symbol.';
 
 export function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
