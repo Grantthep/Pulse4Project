@@ -181,7 +181,7 @@ export function SignUpPage() {
         <Field
           label="Password"
           error={form.formState.errors.password?.message}
-          hint="At least 10 characters with upper and lower case letters and a number."
+          hint="At least 12 characters. A passphrase works well."
         >
           <Input type="password" autoComplete="new-password" {...form.register('password')} />
         </Field>
