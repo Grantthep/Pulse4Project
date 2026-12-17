@@ -101,7 +101,7 @@ describe('status pages', () => {
   it('serves a public payload without internal details', async () => {
     await sql`
       insert into public.check_results (monitor_id, scheduled_for, checked_at, ok, status_code, response_ms, error_category)
-      values (${monitorId}, now() - interval '10 minutes', now(), false, 503, 87, 5),
+      values (${monitorId}, now() - interval '10 minutes', now(), false, 503, 98765, 5),
              (${hiddenId}, now() - interval '10 minutes', now(), false, 500, 99, 5)`;
     publicCache.clear();
     const res = await call(app, 'GET', `/v1/public/status/${slug.toUpperCase()}`);
@@ -116,8 +116,11 @@ describe('status pages', () => {
       'https://',
       'Billing backend',
       'Secret admin',
-      '503',
-      '87',
+      // Raw check fields must not leak. Match on keys and on a value that
+      // cannot occur inside an ISO timestamp, so the test is not flaky.
+      'status_code',
+      'response_ms',
+      '98765',
       monitorId,
       orgId,
     ]) {
