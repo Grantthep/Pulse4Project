@@ -3,9 +3,11 @@
 Uptime and infrastructure monitoring for developers and small teams, built to run at **$0 per month**
 on the free plans of Cloudflare (Pages, Workers, Cron Triggers, Hyperdrive) and Supabase (Postgres, Auth).
 
-> Status: **all seven phases built and tested locally; not deployed yet.** Deploying needs the
-> owner's accounts and approval: see [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
-> Progress and measured numbers: [PROGRESS.md](PROGRESS.md).
+**Live beta: [cloudpulse-e5p.pages.dev/sign-in](https://cloudpulse-e5p.pages.dev/sign-in)**
+
+> Status: **free beta, live on Cloudflare and Supabase free plans.** Launch steps:
+> [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md). Progress and measured numbers:
+> [PROGRESS.md](PROGRESS.md).
 
 ## What it does
 - **Uptime checks**: HTTP and keyword checks every 5 minutes on verified domains; heartbeat monitors for cron jobs.
