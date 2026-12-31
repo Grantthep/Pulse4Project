@@ -11,12 +11,12 @@
   },
   "dependencies": {
     "@cloudpulse/core": "workspace:*",
-    "postgres": "^4.3.0"
+    "postgres": "^4.4.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261208.1",
-    "@types/node": "^26.6.11",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
     "vitest": "^5.1.2",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.177.0"
   }
 }
